@@ -1,9 +1,14 @@
 <script setup>
 import { reactive, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Lock, User } from '@element-plus/icons-vue'
 import AuthShell from '@/components/AuthShell.vue'
+import { useUserStore } from '@/stores/user'
 
+const route = useRoute()
+const router = useRouter()
+const userStore = useUserStore()
 const formRef = ref()
 const loading = ref(false)
 const form = reactive({
@@ -22,10 +27,17 @@ async function submit() {
     return
   }
   loading.value = true
-  setTimeout(() => {
+  try {
+    await userStore.adminLogin(form)
+    ElMessage.success('登录成功')
+    const redirect =
+      typeof route.query.redirect === 'string' ? route.query.redirect : '/admin/dashboard'
+    router.push(redirect)
+  } catch {
+    // The request interceptor already displays the error message.
+  } finally {
     loading.value = false
-    ElMessage.info('后台登录接口将在 M1 接入')
-  }, 400)
+  }
 }
 </script>
 

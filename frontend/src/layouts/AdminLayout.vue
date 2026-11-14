@@ -10,17 +10,18 @@ import {
   TrendCharts,
   SwitchButton,
 } from '@element-plus/icons-vue'
-import { clearAuth, getUser } from '@/utils/auth'
+import { useUserStore } from '@/stores/user'
 
 const route = useRoute()
 const router = useRouter()
-const user = getUser()
+const userStore = useUserStore()
+const user = computed(() => userStore.userInfo)
 
 const activeMenu = computed(() => route.path)
 const pageTitle = computed(() => route.meta.title || '后台管理')
 
 function logout() {
-  clearAuth()
+  userStore.logout()
   router.push('/admin/login')
 }
 </script>
