@@ -263,6 +263,7 @@ public class OrderServiceImpl implements OrderService {
             throw new BusinessException(ResultCode.ORDER_STATUS_ERROR);
         }
 
+        int originalStatus = order.getStatus();
         int affected = orderMapper.update(null, new LambdaUpdateWrapper<Order>()
                 .eq(Order::getId, order.getId())
                 .in(Order::getStatus,
@@ -279,6 +280,11 @@ public class OrderServiceImpl implements OrderService {
         for (OrderItem item : items) {
             productSkuMapper.restoreStock(item.getSkuId(), item.getQuantity());
         }
+        if (originalStatus == OrderStatus.PENDING_SHIPMENT.getCode()) {
+            for (OrderItem item : items) {
+                productMapper.decreaseSales(item.getProductId(), item.getQuantity());
+            }
+        }
     }
 
     private Order requireOrder(String orderNo) {
@@ -291,6 +297,7 @@ public class OrderServiceImpl implements OrderService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void pay(Long userId, String orderNo, Integer payType) {
         if (payType == null || (payType != 1 && payType != 2)) {
             throw new BusinessException(ResultCode.BAD_REQUEST.getCode(), "支付方式参数不正确");
@@ -308,6 +315,12 @@ public class OrderServiceImpl implements OrderService {
                 .set(Order::getPayTime, LocalDateTime.now()));
         if (affected != 1) {
             throw new BusinessException(ResultCode.ORDER_STATUS_ERROR);
+        }
+
+        List<OrderItem> items = orderItemMapper.selectList(
+                new LambdaQueryWrapper<OrderItem>().eq(OrderItem::getOrderId, order.getId()));
+        for (OrderItem item : items) {
+            productMapper.increaseSales(item.getProductId(), item.getQuantity());
         }
     }
 
