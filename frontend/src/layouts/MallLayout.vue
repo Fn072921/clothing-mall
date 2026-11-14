@@ -3,16 +3,18 @@ import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowDown, Search, ShoppingBag } from '@element-plus/icons-vue'
 import { useUserStore } from '@/stores/user'
+import { useCartStore } from '@/stores/cart'
 
 const router = useRouter()
 const route = useRoute()
 const userStore = useUserStore()
+const cartStore = useCartStore()
 const keyword = ref(route.query.keyword || '')
-const cartCount = ref(0)
 
 onMounted(() => {
   if (userStore.isLogin) {
     userStore.fetchMe().catch(() => {})
+    cartStore.fetchCart().catch(() => {})
   }
 })
 
@@ -24,7 +26,12 @@ function handleSearch() {
 }
 
 function handleUserCommand(command) {
-  if (command === 'logout') {
+  if (command === 'orders') {
+    router.push('/orders')
+  } else if (command === 'addresses') {
+    router.push('/addresses')
+  } else if (command === 'logout') {
+    cartStore.clear()
     userStore.logout()
     router.push('/')
   }
@@ -72,7 +79,7 @@ function handleUserCommand(command) {
             @keyup.enter="handleSearch"
           />
           <router-link to="/cart" class="icon-btn" aria-label="购物车">
-            <el-badge :value="cartCount" :hidden="cartCount === 0" :max="99">
+            <el-badge :value="cartStore.count" :hidden="cartStore.count === 0" :max="99">
               <el-icon :size="19"><ShoppingBag /></el-icon>
             </el-badge>
           </router-link>
@@ -84,6 +91,8 @@ function handleUserCommand(command) {
             </button>
             <template #dropdown>
               <el-dropdown-menu>
+                <el-dropdown-item command="orders">我的订单</el-dropdown-item>
+                <el-dropdown-item command="addresses">收货地址</el-dropdown-item>
                 <el-dropdown-item command="logout">退出登录</el-dropdown-item>
               </el-dropdown-menu>
             </template>

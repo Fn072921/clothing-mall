@@ -5,9 +5,11 @@ import { ElMessage } from 'element-plus'
 import { getProduct } from '@/api/product'
 import { getToken } from '@/utils/auth'
 import { colorHex, formatPriceRange } from '@/utils/format'
+import { useCartStore } from '@/stores/cart'
 
 const route = useRoute()
 const router = useRouter()
+const cartStore = useCartStore()
 
 const product = ref(null)
 const loading = ref(false)
@@ -104,7 +106,7 @@ function requireLogin() {
   return true
 }
 
-function addToCart() {
+async function addToCart() {
   if (!requireLogin()) {
     return
   }
@@ -116,7 +118,12 @@ function addToCart() {
     ElMessage.warning('该规格暂时缺货')
     return
   }
-  ElMessage.info('购物车功能将在 M2 接入')
+  try {
+    await cartStore.add(selectedSku.value.id, quantity.value)
+    ElMessage.success('已加入购物车')
+  } catch {
+    // The request interceptor displays the error message.
+  }
 }
 
 function buyNow() {
@@ -131,7 +138,10 @@ function buyNow() {
     ElMessage.warning('该规格暂时缺货')
     return
   }
-  ElMessage.info('下单功能将在 M2 接入')
+  router.push({
+    path: '/checkout',
+    query: { skuId: selectedSku.value.id, quantity: quantity.value },
+  })
 }
 </script>
 

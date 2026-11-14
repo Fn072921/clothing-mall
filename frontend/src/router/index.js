@@ -30,6 +30,36 @@ const routes = [
         component: () => import('@/views/mall/CartView.vue'),
         meta: { requiresAuth: true, title: '购物车' },
       },
+      {
+        path: 'checkout',
+        name: 'checkout',
+        component: () => import('@/views/mall/CheckoutView.vue'),
+        meta: { requiresAuth: true, title: '确认订单' },
+      },
+      {
+        path: 'orders',
+        name: 'orders',
+        component: () => import('@/views/mall/OrderListView.vue'),
+        meta: { requiresAuth: true, title: '我的订单' },
+      },
+      {
+        path: 'orders/:orderNo',
+        name: 'order-detail',
+        component: () => import('@/views/mall/OrderDetailView.vue'),
+        meta: { requiresAuth: true, title: '订单详情' },
+      },
+      {
+        path: 'pay/:orderNo',
+        name: 'pay',
+        component: () => import('@/views/mall/PayView.vue'),
+        meta: { requiresAuth: true, title: '订单支付' },
+      },
+      {
+        path: 'addresses',
+        name: 'addresses',
+        component: () => import('@/views/mall/AddressView.vue'),
+        meta: { requiresAuth: true, title: '收货地址' },
+      },
     ],
   },
   {
