@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 750">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#dbe8ee"/>
+      <stop offset="1" stop-color="#9fbfd3"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="750" fill="url(#bg)"/>
+  <circle cx="140" cy="170" r="170" fill="#f7f3ea" opacity=".45"/>
+  <rect x="28" y="28" width="544" height="694" fill="none" stroke="#20241f" stroke-opacity=".14"/>
+  <path d="M140 270 L190 245 Q215 265 240 245 L290 270 L320 320 L290 345 L275 325 L275 455 L155 455 L155 325 L140 345 L110 320 Z" fill="#7ba7c9"/>
+  <path d="M190 245 Q215 285 240 245" fill="none" stroke="#f6f2e9" stroke-width="6"/>
+  <path d="M320 340 L410 340 L430 480 L300 480 Z" fill="#a9adaf"/>
+  <rect x="320" y="340" width="90" height="34" fill="#20241f" opacity=".16"/>
+  <path d="M365 374 L365 480" stroke="#f6f2e9" stroke-width="2" opacity=".5"/>
+  <circle cx="365" cy="422" r="4" fill="#f6f2e9" opacity=".7"/>
+  <text x="54" y="646" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="34" fill="#20241f">儿童卡通运动套装</text>
+  <text x="54" y="684" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="13" fill="#5c6258" letter-spacing="4">ATELIER / KIDS</text>
+  <text x="54" y="716" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="12" fill="#5c6258">SOFT COTTON · SS26</text>
+</svg>

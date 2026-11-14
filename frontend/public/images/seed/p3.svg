@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 750">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#b7c4cd"/>
+      <stop offset="1" stop-color="#5b7d9a"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="750" fill="url(#bg)"/>
+  <circle cx="460" cy="170" r="170" fill="#f7f3ea" opacity=".35"/>
+  <rect x="28" y="28" width="544" height="694" fill="none" stroke="#20241f" stroke-opacity=".18"/>
+  <path d="M200 210 L265 180 L300 215 L300 555 L210 555 L210 315 L180 345 L140 300 Z" fill="#4f6f8f"/>
+  <path d="M400 210 L335 180 L300 215 L300 555 L390 555 L390 315 L420 345 L460 300 Z" fill="#5b7d9a"/>
+  <path d="M265 180 L300 215 L300 260 L250 225 Z" fill="#3c566f"/>
+  <path d="M335 180 L300 215 L300 260 L350 225 Z" fill="#3c566f"/>
+  <path d="M300 260 L300 555" stroke="#2f4558" stroke-width="3"/>
+  <rect x="230" y="380" width="42" height="58" fill="#3c566f" opacity=".75"/>
+  <rect x="328" y="380" width="42" height="58" fill="#3c566f" opacity=".75"/>
+  <circle cx="300" cy="320" r="4" fill="#e8c96a"/>
+  <circle cx="300" cy="350" r="4" fill="#e8c96a"/>
+  <circle cx="300" cy="380" r="4" fill="#e8c96a"/>
+  <text x="54" y="646" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="34" fill="#20241f">复古水洗牛仔外套</text>
+  <text x="54" y="684" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="13" fill="#5c6258" letter-spacing="4">ATELIER / DENIM</text>
+  <text x="54" y="716" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="12" fill="#5c6258">VINTAGE WASH · SS26</text>
+</svg>

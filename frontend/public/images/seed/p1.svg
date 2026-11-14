@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 750">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e9e0d0"/>
+      <stop offset="1" stop-color="#c7d2c2"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="750" fill="url(#bg)"/>
+  <circle cx="470" cy="140" r="180" fill="#f7f3ea" opacity=".5"/>
+  <rect x="28" y="28" width="544" height="694" fill="none" stroke="#20241f" stroke-opacity=".14"/>
+  <path d="M205 210 L270 178 Q300 202 330 178 L395 210 L455 286 L404 330 L380 300 L380 560 L220 560 L220 300 L196 330 L145 286 Z" fill="#20241f"/>
+  <path d="M270 178 Q300 236 330 178" fill="none" stroke="#f6f2e9" stroke-width="9"/>
+  <path d="M220 300 L245 300 L245 560" stroke="#f6f2e9" stroke-width="1" opacity=".18"/>
+  <path d="M380 300 L355 300 L355 560" stroke="#f6f2e9" stroke-width="1" opacity=".18"/>
+  <text x="54" y="646" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="34" fill="#20241f">纯棉圆领T恤</text>
+  <text x="54" y="684" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="13" fill="#5c6258" letter-spacing="4">ATELIER / ESSENTIAL</text>
+  <text x="54" y="716" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="12" fill="#5c6258">100% COTTON · SS26</text>
+</svg>

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 750">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e6dccb"/>
+      <stop offset="1" stop-color="#b7a489"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="750" fill="url(#bg)"/>
+  <circle cx="450" cy="150" r="180" fill="#f7f3ea" opacity=".4"/>
+  <rect x="28" y="28" width="544" height="694" fill="none" stroke="#20241f" stroke-opacity=".14"/>
+  <rect x="235" y="245" width="130" height="24" fill="#8f7c62"/>
+  <path d="M235 269 L365 269 L420 560 L180 560 Z" fill="#20241f"/>
+  <path d="M265 300 L235 545" stroke="#f6f2e9" stroke-width="1" opacity=".16"/>
+  <path d="M300 300 L300 545" stroke="#f6f2e9" stroke-width="1" opacity=".16"/>
+  <path d="M335 300 L365 545" stroke="#f6f2e9" stroke-width="1" opacity=".16"/>
+  <text x="54" y="646" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="34" fill="#20241f">高腰A字半身裙</text>
+  <text x="54" y="684" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="13" fill="#5c6258" letter-spacing="4">ATELIER / SKIRT</text>
+  <text x="54" y="716" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="12" fill="#5c6258">HIGH WAIST · SS26</text>
+</svg>

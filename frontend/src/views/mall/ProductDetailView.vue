@@ -1,0 +1,606 @@
+<script setup>
+import { computed, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import { findDemoProduct } from '@/data/demoProducts'
+
+const route = useRoute()
+const router = useRouter()
+const product = computed(() => findDemoProduct(route.params.id))
+
+const selectedColor = ref(0)
+const selectedSize = ref('')
+const quantity = ref(1)
+const activeTab = ref('detail')
+
+const colorOptions = computed(() => {
+  if (!product.value) {
+    return []
+  }
+  const names = product.value.id === 4 ? ['碎花', '藏青'] : ['主色', '配色']
+  return product.value.colors.map((hex, index) => ({
+    hex,
+    name: names[index] || `颜色 ${index + 1}`,
+  }))
+})
+
+const sizeOptions = computed(() => {
+  if (!product.value) {
+    return []
+  }
+  return product.value.id === 6 ? ['110', '120', '130', '140'] : ['S', 'M', 'L', 'XL']
+})
+
+const selectedColorName = computed(() => colorOptions.value[selectedColor.value]?.name || '')
+
+function addToCart() {
+  if (!selectedSize.value) {
+    ElMessage.warning('请先选择尺码')
+    return
+  }
+  ElMessage.info('购物车功能将在 M2 接入')
+}
+
+function buyNow() {
+  if (!selectedSize.value) {
+    ElMessage.warning('请先选择尺码')
+    return
+  }
+  ElMessage.info('下单功能将在 M2 接入')
+}
+</script>
+
+<template>
+  <section class="container detail-page">
+    <nav class="breadcrumb" aria-label="面包屑">
+      <router-link to="/">首页</router-link>
+      <span>/</span>
+      <router-link to="/products">全部商品</router-link>
+      <span>/</span>
+      <span>{{ product?.name || '商品详情' }}</span>
+    </nav>
+
+    <div v-if="product" class="detail-grid">
+      <div class="gallery">
+        <div class="main-image">
+          <img :src="product.image" :alt="product.name" />
+          <span v-if="product.badge" class="image-badge">{{ product.badge }}</span>
+        </div>
+        <div class="gallery-notes">
+          <div>
+            <span>面料</span>
+            <strong>精梳棉 / 混纺</strong>
+          </div>
+          <div>
+            <span>版型</span>
+            <strong>宽松 / 直筒</strong>
+          </div>
+          <div>
+            <span>洗涤</span>
+            <strong>冷水轻柔洗</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="detail-info">
+        <p class="kicker">{{ product.category }}</p>
+        <h1>{{ product.name }}</h1>
+        <p class="detail-subtitle">{{ product.subtitle }}</p>
+
+        <div class="detail-price-row">
+          <span class="detail-price price">¥ {{ product.priceText }}</span>
+          <span class="detail-rating">5.0 分 · 已售 0 件</span>
+        </div>
+
+        <p class="detail-lede">
+          选一件能反复穿的单品。面料舒服、版型利落，搭牛仔裤、半身裙或外套都不会出错。
+        </p>
+
+        <div class="option-group">
+          <div class="option-label">
+            <span>颜色</span>
+            <span class="option-value">{{ selectedColorName }}</span>
+          </div>
+          <div class="color-options">
+            <button
+              v-for="(color, index) in colorOptions"
+              :key="color.name"
+              type="button"
+              class="color-option"
+              :class="{ active: selectedColor === index }"
+              :style="{ backgroundColor: color.hex }"
+              :aria-label="color.name"
+              @click="selectedColor = index"
+            ></button>
+          </div>
+        </div>
+
+        <div class="option-group">
+          <div class="option-label">
+            <span>尺码</span>
+            <span class="option-value">{{ selectedSize || '请选择' }}</span>
+          </div>
+          <div class="size-options">
+            <button
+              v-for="size in sizeOptions"
+              :key="size"
+              type="button"
+              class="size-option"
+              :class="{ active: selectedSize === size }"
+              @click="selectedSize = size"
+            >
+              {{ size }}
+            </button>
+          </div>
+        </div>
+
+        <div class="option-group quantity-group">
+          <div class="option-label">
+            <span>数量</span>
+          </div>
+          <el-input-number v-model="quantity" :min="1" :max="99" size="default" />
+        </div>
+
+        <div class="detail-actions">
+          <el-button type="primary" size="large" @click="addToCart">加入购物车</el-button>
+          <el-button size="large" @click="buyNow">立即购买</el-button>
+        </div>
+
+        <div class="service-notes">
+          <span>满 99 元包邮</span>
+          <span>7 天无理由退换</span>
+          <span>正品保障</span>
+        </div>
+      </div>
+    </div>
+
+    <div v-else class="detail-empty">
+      <p class="empty-mark">没有找到这件商品</p>
+      <p>它可能已经下架，去看看其他单品吧。</p>
+      <el-button @click="router.push('/products')">浏览全部商品</el-button>
+    </div>
+
+    <div v-if="product" class="detail-tabs">
+      <div class="tab-head" role="tablist">
+        <button
+          type="button"
+          class="tab-button"
+          :class="{ active: activeTab === 'detail' }"
+          role="tab"
+          :aria-selected="activeTab === 'detail'"
+          @click="activeTab = 'detail'"
+        >
+          商品详情
+        </button>
+        <button
+          type="button"
+          class="tab-button"
+          :class="{ active: activeTab === 'reviews' }"
+          role="tab"
+          :aria-selected="activeTab === 'reviews'"
+          @click="activeTab = 'reviews'"
+        >
+          商品评价
+        </button>
+      </div>
+
+      <div v-if="activeTab === 'detail'" class="tab-panel">
+        <div class="detail-copy">
+          <p>
+            {{ product.name }}以{{ product.subtitle }}为核心，版型经过多次调整，保留舒适的余量，
+            又不会显得松垮。适合日常通勤、周末出门和旅行。
+          </p>
+          <p>
+            衣服不需要很多，但每一件都值得被认真对待。我们更在意面料的手感、缝线的走向，
+            以及洗过几次之后还能不能保持原来的样子。
+          </p>
+        </div>
+        <div class="spec-grid">
+          <div>
+            <span>商品品类</span>
+            <strong>{{ product.category }}</strong>
+          </div>
+          <div>
+            <span>可选颜色</span>
+            <strong>{{ colorOptions.map((color) => color.name).join(' / ') }}</strong>
+          </div>
+          <div>
+            <span>可选尺码</span>
+            <strong>{{ sizeOptions.join(' / ') }}</strong>
+          </div>
+          <div>
+            <span>发货说明</span>
+            <strong>48 小时内发出</strong>
+          </div>
+        </div>
+      </div>
+
+      <div v-else class="tab-panel">
+        <div class="review-empty">
+          <p class="empty-mark">还没有评价</p>
+          <p>收到商品并确认收货后，就可以留下你的穿着感受。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+.detail-page {
+  padding: 30px 0 20px;
+}
+
+.breadcrumb {
+  display: flex;
+  gap: 8px;
+  padding-bottom: 22px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-soft);
+  font-size: 11px;
+}
+
+.breadcrumb a:hover {
+  color: var(--ink);
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: 1.05fr 0.95fr;
+  gap: 58px;
+  padding-top: 40px;
+}
+
+.gallery {
+  position: sticky;
+  top: 112px;
+  align-self: start;
+}
+
+.main-image {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--paper-deep);
+}
+
+.main-image img {
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+}
+
+.image-badge {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  padding: 4px 9px;
+  border: 1px dashed rgba(32, 36, 31, 0.28);
+  background: rgba(255, 252, 246, 0.9);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+}
+
+.gallery-notes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin-top: 18px;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.gallery-notes div {
+  padding: 14px 12px;
+  border-right: 1px solid var(--line);
+}
+
+.gallery-notes div:last-child {
+  border-right: 0;
+}
+
+.gallery-notes span {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--ink-soft);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+}
+
+.gallery-notes strong {
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.detail-info {
+  padding-top: 8px;
+}
+
+.detail-info h1 {
+  font-size: clamp(36px, 4.4vw, 54px);
+}
+
+.detail-subtitle {
+  margin: 12px 0 0;
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+
+.detail-price-row {
+  display: flex;
+  align-items: baseline;
+  gap: 18px;
+  margin-top: 26px;
+  padding-bottom: 22px;
+  border-bottom: 1px solid var(--line);
+}
+
+.detail-price {
+  font-family: var(--font-serif);
+  font-size: 30px;
+}
+
+.detail-rating {
+  color: var(--ink-soft);
+  font-size: 11px;
+}
+
+.detail-lede {
+  max-width: 460px;
+  margin: 22px 0 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.9;
+}
+
+.option-group {
+  margin-top: 26px;
+}
+
+.option-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 10px;
+  font-size: 12px;
+}
+
+.option-value {
+  color: var(--ink-soft);
+}
+
+.color-options {
+  display: flex;
+  gap: 10px;
+}
+
+.color-option {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  cursor: pointer;
+  transition:
+    box-shadow 200ms ease,
+    transform 200ms ease;
+}
+
+.color-option:hover {
+  transform: translateY(-1px);
+}
+
+.color-option.active {
+  box-shadow:
+    0 0 0 2px var(--paper),
+    0 0 0 3px var(--forest);
+}
+
+.size-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.size-option {
+  min-width: 46px;
+  height: 38px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  font-size: 12px;
+  cursor: pointer;
+  transition:
+    border-color 200ms ease,
+    background-color 200ms ease,
+    color 200ms ease;
+}
+
+.size-option:hover {
+  border-color: var(--ink);
+}
+
+.size-option.active {
+  border-color: var(--forest);
+  background: var(--forest);
+  color: var(--paper);
+}
+
+.quantity-group {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.quantity-group .option-label {
+  margin-bottom: 0;
+}
+
+.detail-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 32px;
+}
+
+.detail-actions :deep(.el-button) {
+  flex: 1;
+  height: 46px;
+}
+
+.service-notes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  color: var(--ink-soft);
+  font-size: 11px;
+}
+
+.detail-tabs {
+  margin-top: 76px;
+  border-top: 1px solid var(--line);
+}
+
+.tab-head {
+  display: flex;
+  gap: 28px;
+  border-bottom: 1px solid var(--line);
+}
+
+.tab-button {
+  position: relative;
+  padding: 18px 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.tab-button.active {
+  color: var(--ink);
+}
+
+.tab-button.active::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 2px;
+  background: var(--forest);
+}
+
+.tab-panel {
+  padding: 34px 0 20px;
+}
+
+.detail-copy {
+  max-width: 720px;
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 2;
+}
+
+.detail-copy p {
+  margin: 0 0 16px;
+}
+
+.spec-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin-top: 28px;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.spec-grid div {
+  padding: 16px 14px;
+  border-right: 1px solid var(--line);
+}
+
+.spec-grid div:last-child {
+  border-right: 0;
+}
+
+.spec-grid span {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--ink-soft);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+}
+
+.spec-grid strong {
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.review-empty,
+.detail-empty {
+  padding: 56px 0;
+  text-align: center;
+}
+
+.empty-mark {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 26px;
+}
+
+.review-empty p + p,
+.detail-empty p + p {
+  margin: 10px 0 24px;
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+@media (max-width: 980px) {
+  .detail-grid {
+    grid-template-columns: 1fr;
+    gap: 36px;
+  }
+
+  .gallery {
+    position: static;
+  }
+
+  .spec-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .detail-actions {
+    flex-direction: column;
+  }
+
+  .gallery-notes {
+    grid-template-columns: 1fr;
+  }
+
+  .gallery-notes div {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .gallery-notes div:last-child {
+    border-bottom: 0;
+  }
+
+  .spec-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .spec-grid div {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .spec-grid div:last-child {
+    border-bottom: 0;
+  }
+}
+</style>
