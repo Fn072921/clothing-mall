@@ -1,11 +1,30 @@
 <script setup>
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import ProductCard from '@/components/ProductCard.vue'
 import { demoProducts } from '@/data/demoProducts'
+import { getProducts } from '@/api/product'
+import { toProductCard } from '@/utils/format'
 
 const router = useRouter()
+const products = ref([...demoProducts])
+const loading = ref(true)
+const heroProducts = computed(() => products.value.slice(0, 3))
 
-const heroProducts = [demoProducts[0], demoProducts[3], demoProducts[2]]
+async function fetchProducts() {
+  loading.value = true
+  try {
+    const data = await getProducts({ pageNum: 1, pageSize: 6, sortBy: 'default' })
+    const list = (data.list || []).map(toProductCard)
+    products.value = list.length ? list : demoProducts
+  } catch {
+    products.value = demoProducts
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(fetchProducts)
 
 const categories = [
   {
@@ -115,8 +134,8 @@ const principles = [
         </div>
         <router-link to="/products" class="text-link">查看全部商品</router-link>
       </div>
-      <div class="product-grid">
-        <ProductCard v-for="product in demoProducts" :key="product.id" :product="product" />
+      <div class="product-grid" v-loading="loading">
+        <ProductCard v-for="product in products" :key="product.id" :product="product" />
       </div>
     </section>
 

@@ -1,14 +1,21 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Search } from '@element-plus/icons-vue'
 import ProductCard from '@/components/ProductCard.vue'
 import { demoProducts } from '@/data/demoProducts'
+import { getProducts } from '@/api/product'
+import { toProductCard } from '@/utils/format'
 
 const route = useRoute()
 const router = useRouter()
 const keyword = ref(route.query.keyword || '')
-const sort = ref('default')
+const sort = ref(route.query.sortBy || 'default')
+const pageNum = ref(1)
+const pageSize = ref(9)
+const products = ref([])
+const total = ref(0)
+const loading = ref(false)
 
 const categories = [
   { id: 0, name: '全部' },
@@ -19,6 +26,10 @@ const categories = [
 
 const activeCategory = computed(() => Number(route.query.categoryId) || 0)
 const activeKeyword = computed(() => String(route.query.keyword || '').trim())
+const pageLabel = computed(() => {
+  const category = categories.find((item) => item.id === activeCategory.value)
+  return category && category.id ? category.name : '全部商品'
+})
 
 watch(
   () => route.query.keyword,
@@ -27,13 +38,49 @@ watch(
   },
 )
 
-const filteredProducts = computed(() => {
-  let list = [...demoProducts]
+watch(
+  () => [route.query.keyword, route.query.categoryId, sort.value],
+  () => {
+    pageNum.value = 1
+    fetchProducts()
+  },
+)
 
+async function fetchProducts() {
+  loading.value = true
+  try {
+    const params = {
+      pageNum: pageNum.value,
+      pageSize: pageSize.value,
+      sortBy: sort.value,
+    }
+    if (activeKeyword.value) {
+      params.keyword = activeKeyword.value
+    }
+    if (activeCategory.value) {
+      params.categoryId = activeCategory.value
+    }
+
+    const data = await getProducts(params)
+    products.value = (data.list || []).map(toProductCard)
+    total.value = data.total || 0
+  } catch {
+    const fallback = filterDemoProducts()
+    total.value = fallback.length
+    products.value = fallback.slice(
+      (pageNum.value - 1) * pageSize.value,
+      pageNum.value * pageSize.value,
+    )
+  } finally {
+    loading.value = false
+  }
+}
+
+function filterDemoProducts() {
+  let list = [...demoProducts]
   if (activeCategory.value) {
     list = list.filter((product) => product.topCategoryId === activeCategory.value)
   }
-
   if (activeKeyword.value) {
     const query = activeKeyword.value.toLowerCase()
     list = list.filter((product) =>
@@ -42,7 +89,6 @@ const filteredProducts = computed(() => {
       ),
     )
   }
-
   switch (sort.value) {
     case 'priceAsc':
       list.sort((a, b) => a.minPrice - b.minPrice)
@@ -56,14 +102,8 @@ const filteredProducts = computed(() => {
     default:
       break
   }
-
   return list
-})
-
-const pageLabel = computed(() => {
-  const category = categories.find((item) => item.id === activeCategory.value)
-  return category && category.id ? category.name : '全部商品'
-})
+}
 
 function updateQuery(patch) {
   const query = { ...route.query, ...patch }
@@ -83,11 +123,19 @@ function selectCategory(id) {
   updateQuery({ categoryId: id || undefined })
 }
 
+function handlePageChange(page) {
+  pageNum.value = page
+  fetchProducts()
+  window.scrollTo({ top: 0, behavior: 'smooth' })
+}
+
 function resetFilters() {
   keyword.value = ''
   sort.value = 'default'
   router.push('/products')
 }
+
+onMounted(fetchProducts)
 </script>
 
 <template>
@@ -126,6 +174,7 @@ function resetFilters() {
 
       <el-select v-model="sort" class="sort-select" size="default" aria-label="排序方式">
         <el-option label="默认排序" value="default" />
+        <el-option label="销量优先" value="sales" />
         <el-option label="价格从低到高" value="priceAsc" />
         <el-option label="价格从高到低" value="priceDesc" />
         <el-option label="最新上架" value="newest" />
@@ -133,18 +182,29 @@ function resetFilters() {
     </div>
 
     <div class="result-meta">
-      <span>共 {{ filteredProducts.length }} 件商品</span>
+      <span>共 {{ total }} 件商品</span>
       <span v-if="activeKeyword">关键词：{{ activeKeyword }}</span>
     </div>
 
-    <div v-if="filteredProducts.length" class="product-grid">
-      <ProductCard v-for="product in filteredProducts" :key="product.id" :product="product" />
+    <div v-if="products.length" class="product-grid" v-loading="loading">
+      <ProductCard v-for="product in products" :key="product.id" :product="product" />
     </div>
 
     <div v-else class="empty-state">
       <p class="empty-mark">没有找到相关商品</p>
       <p>换一个关键词，或者看看全部商品。</p>
       <el-button @click="resetFilters">查看全部商品</el-button>
+    </div>
+
+    <div v-if="total > pageSize" class="pagination-row">
+      <el-pagination
+        background
+        layout="prev, pager, next"
+        :total="total"
+        :page-size="pageSize"
+        :current-page="pageNum"
+        @current-change="handlePageChange"
+      />
     </div>
   </section>
 </template>
@@ -220,7 +280,7 @@ function resetFilters() {
 }
 
 .sort-select {
-  width: 150px;
+  width: 160px;
   margin-left: auto;
 }
 
@@ -260,6 +320,16 @@ function resetFilters() {
   margin: 10px 0 24px;
   color: var(--ink-soft);
   font-size: 13px;
+}
+
+.pagination-row {
+  display: flex;
+  justify-content: center;
+  padding: 48px 0 12px;
+}
+
+.pagination-row :deep(.el-pagination.is-background .el-pager li.is-active) {
+  background: var(--forest);
 }
 
 @media (max-width: 980px) {

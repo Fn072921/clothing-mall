@@ -1,14 +1,20 @@
 <script setup>
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowDown, Search, ShoppingBag } from '@element-plus/icons-vue'
-import { clearAuth, getUser } from '@/utils/auth'
+import { useUserStore } from '@/stores/user'
 
 const router = useRouter()
 const route = useRoute()
+const userStore = useUserStore()
 const keyword = ref(route.query.keyword || '')
-const user = ref(getUser())
 const cartCount = ref(0)
+
+onMounted(() => {
+  if (userStore.isLogin) {
+    userStore.fetchMe().catch(() => {})
+  }
+})
 
 function handleSearch() {
   router.push({
@@ -19,8 +25,7 @@ function handleSearch() {
 
 function handleUserCommand(command) {
   if (command === 'logout') {
-    clearAuth()
-    user.value = null
+    userStore.logout()
     router.push('/')
   }
 }
@@ -72,9 +77,9 @@ function handleUserCommand(command) {
             </el-badge>
           </router-link>
 
-          <el-dropdown v-if="user" trigger="click" @command="handleUserCommand">
+          <el-dropdown v-if="userStore.isLogin" trigger="click" @command="handleUserCommand">
             <button class="user-btn" type="button">
-              {{ user.nickname || user.username }}
+              {{ userStore.displayName }}
               <el-icon :size="12"><ArrowDown /></el-icon>
             </button>
             <template #dropdown>

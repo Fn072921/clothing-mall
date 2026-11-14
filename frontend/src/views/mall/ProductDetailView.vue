@@ -1,49 +1,134 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { findDemoProduct } from '@/data/demoProducts'
+import { getProduct } from '@/api/product'
+import { getToken } from '@/utils/auth'
+import { colorHex, formatPriceRange } from '@/utils/format'
 
 const route = useRoute()
 const router = useRouter()
-const product = computed(() => findDemoProduct(route.params.id))
 
-const selectedColor = ref(0)
-const selectedSize = ref('')
+const product = ref(null)
+const loading = ref(false)
+const selectedColorId = ref(null)
+const selectedSizeId = ref(null)
 const quantity = ref(1)
 const activeTab = ref('detail')
 
-const colorOptions = computed(() => {
-  if (!product.value) {
-    return []
+const colors = computed(() => product.value?.colors || [])
+const sizes = computed(() => product.value?.sizes || [])
+const skus = computed(() => product.value?.skus || [])
+const selectedColor = computed(
+  () => colors.value.find((color) => color.id === selectedColorId.value) || null,
+)
+const selectedSku = computed(
+  () =>
+    skus.value.find(
+      (sku) => sku.colorId === selectedColorId.value && sku.sizeId === selectedSizeId.value,
+    ) || null,
+)
+const displayImage = computed(
+  () => selectedColor.value?.image || product.value?.mainImage || '/images/seed/p1.svg',
+)
+const priceText = computed(() => {
+  if (selectedSku.value) {
+    return Number(selectedSku.value.price).toFixed(2)
   }
-  const names = product.value.id === 4 ? ['碎花', '藏青'] : ['主色', '配色']
-  return product.value.colors.map((hex, index) => ({
-    hex,
-    name: names[index] || `颜色 ${index + 1}`,
-  }))
+  if (!product.value) {
+    return ''
+  }
+  return formatPriceRange(product.value.minPrice, product.value.maxPrice)
+})
+const stock = computed(() => selectedSku.value?.stock ?? 0)
+const canBuy = computed(
+  () => Boolean(selectedSku.value && selectedSku.value.status === 1 && stock.value > 0),
+)
+const selectedColorName = computed(() => selectedColor.value?.name || '请选择')
+const sizeAvailability = computed(() => {
+  const availability = new Map()
+  for (const size of sizes.value) {
+    const sku = skus.value.find(
+      (item) => item.colorId === selectedColorId.value && item.sizeId === size.id,
+    )
+    availability.set(size.id, Boolean(sku && sku.status === 1 && sku.stock > 0))
+  }
+  return availability
 })
 
-const sizeOptions = computed(() => {
-  if (!product.value) {
-    return []
+async function fetchDetail() {
+  loading.value = true
+  try {
+    const data = await getProduct(route.params.id)
+    product.value = data
+    const firstColor = data.colors?.[0]
+    selectedColorId.value = firstColor?.id ?? null
+    const firstAvailable = data.skus?.find(
+      (sku) => sku.colorId === firstColor?.id && sku.status === 1 && sku.stock > 0,
+    )
+    selectedSizeId.value = firstAvailable?.sizeId ?? data.sizes?.[0]?.id ?? null
+  } catch {
+    product.value = null
+  } finally {
+    loading.value = false
   }
-  return product.value.id === 6 ? ['110', '120', '130', '140'] : ['S', 'M', 'L', 'XL']
-})
+}
 
-const selectedColorName = computed(() => colorOptions.value[selectedColor.value]?.name || '')
+watch(() => route.params.id, fetchDetail, { immediate: true })
+
+function selectColor(id) {
+  selectedColorId.value = id
+  if (!sizeAvailability.value.get(selectedSizeId.value)) {
+    const available = skus.value.find(
+      (sku) => sku.colorId === id && sku.status === 1 && sku.stock > 0,
+    )
+    if (available) {
+      selectedSizeId.value = available.sizeId
+    }
+  }
+}
+
+function selectSize(size) {
+  if (!sizeAvailability.value.get(size.id)) {
+    return
+  }
+  selectedSizeId.value = size.id
+}
+
+function requireLogin() {
+  if (!getToken()) {
+    ElMessage.warning('请先登录')
+    router.push({ path: '/login', query: { redirect: route.fullPath } })
+    return false
+  }
+  return true
+}
 
 function addToCart() {
-  if (!selectedSize.value) {
-    ElMessage.warning('请先选择尺码')
+  if (!requireLogin()) {
+    return
+  }
+  if (!selectedSku.value) {
+    ElMessage.warning('请先选择颜色和尺码')
+    return
+  }
+  if (!canBuy.value) {
+    ElMessage.warning('该规格暂时缺货')
     return
   }
   ElMessage.info('购物车功能将在 M2 接入')
 }
 
 function buyNow() {
-  if (!selectedSize.value) {
-    ElMessage.warning('请先选择尺码')
+  if (!requireLogin()) {
+    return
+  }
+  if (!selectedSku.value) {
+    ElMessage.warning('请先选择颜色和尺码')
+    return
+  }
+  if (!canBuy.value) {
+    ElMessage.warning('该规格暂时缺货')
     return
   }
   ElMessage.info('下单功能将在 M2 接入')
@@ -51,7 +136,7 @@ function buyNow() {
 </script>
 
 <template>
-  <section class="container detail-page">
+  <section class="container detail-page" v-loading="loading">
     <nav class="breadcrumb" aria-label="面包屑">
       <router-link to="/">首页</router-link>
       <span>/</span>
@@ -63,8 +148,8 @@ function buyNow() {
     <div v-if="product" class="detail-grid">
       <div class="gallery">
         <div class="main-image">
-          <img :src="product.image" :alt="product.name" />
-          <span v-if="product.badge" class="image-badge">{{ product.badge }}</span>
+          <img :src="displayImage" :alt="product.name" />
+          <span v-if="product.sales > 0" class="image-badge">热卖</span>
         </div>
         <div class="gallery-notes">
           <div>
@@ -83,13 +168,15 @@ function buyNow() {
       </div>
 
       <div class="detail-info">
-        <p class="kicker">{{ product.category }}</p>
+        <p class="kicker">{{ product.categoryName }}</p>
         <h1>{{ product.name }}</h1>
         <p class="detail-subtitle">{{ product.subtitle }}</p>
 
         <div class="detail-price-row">
-          <span class="detail-price price">¥ {{ product.priceText }}</span>
-          <span class="detail-rating">5.0 分 · 已售 0 件</span>
+          <span class="detail-price price">¥ {{ priceText }}</span>
+          <span class="detail-rating">
+            {{ Number(product.avgRating || 5).toFixed(1) }} 分 · 已售 {{ product.sales || 0 }} 件
+          </span>
         </div>
 
         <p class="detail-lede">
@@ -103,14 +190,15 @@ function buyNow() {
           </div>
           <div class="color-options">
             <button
-              v-for="(color, index) in colorOptions"
-              :key="color.name"
+              v-for="color in colors"
+              :key="color.id"
               type="button"
               class="color-option"
-              :class="{ active: selectedColor === index }"
-              :style="{ backgroundColor: color.hex }"
+              :class="{ active: selectedColorId === color.id }"
+              :style="{ backgroundColor: colorHex(color.name) }"
               :aria-label="color.name"
-              @click="selectedColor = index"
+              :title="color.name"
+              @click="selectColor(color.id)"
             ></button>
           </div>
         </div>
@@ -118,18 +206,21 @@ function buyNow() {
         <div class="option-group">
           <div class="option-label">
             <span>尺码</span>
-            <span class="option-value">{{ selectedSize || '请选择' }}</span>
+            <span class="option-value">
+              {{ sizes.find((size) => size.id === selectedSizeId)?.name || '请选择' }}
+            </span>
           </div>
           <div class="size-options">
             <button
-              v-for="size in sizeOptions"
-              :key="size"
+              v-for="size in sizes"
+              :key="size.id"
               type="button"
               class="size-option"
-              :class="{ active: selectedSize === size }"
-              @click="selectedSize = size"
+              :class="{ active: selectedSizeId === size.id }"
+              :disabled="!sizeAvailability.get(size.id)"
+              @click="selectSize(size)"
             >
-              {{ size }}
+              {{ size.name }}
             </button>
           </div>
         </div>
@@ -138,12 +229,18 @@ function buyNow() {
           <div class="option-label">
             <span>数量</span>
           </div>
-          <el-input-number v-model="quantity" :min="1" :max="99" size="default" />
+          <el-input-number v-model="quantity" :min="1" :max="Math.max(stock, 1)" size="default" />
         </div>
 
+        <p class="stock-note">
+          {{ selectedSku ? `该规格库存 ${stock} 件` : '请选择颜色和尺码' }}
+        </p>
+
         <div class="detail-actions">
-          <el-button type="primary" size="large" @click="addToCart">加入购物车</el-button>
-          <el-button size="large" @click="buyNow">立即购买</el-button>
+          <el-button type="primary" size="large" :disabled="!canBuy" @click="addToCart">
+            加入购物车
+          </el-button>
+          <el-button size="large" :disabled="!canBuy" @click="buyNow">立即购买</el-button>
         </div>
 
         <div class="service-notes">
@@ -154,7 +251,7 @@ function buyNow() {
       </div>
     </div>
 
-    <div v-else class="detail-empty">
+    <div v-else-if="!loading" class="detail-empty">
       <p class="empty-mark">没有找到这件商品</p>
       <p>它可能已经下架，去看看其他单品吧。</p>
       <el-button @click="router.push('/products')">浏览全部商品</el-button>
@@ -185,28 +282,19 @@ function buyNow() {
       </div>
 
       <div v-if="activeTab === 'detail'" class="tab-panel">
-        <div class="detail-copy">
-          <p>
-            {{ product.name }}以{{ product.subtitle }}为核心，版型经过多次调整，保留舒适的余量，
-            又不会显得松垮。适合日常通勤、周末出门和旅行。
-          </p>
-          <p>
-            衣服不需要很多，但每一件都值得被认真对待。我们更在意面料的手感、缝线的走向，
-            以及洗过几次之后还能不能保持原来的样子。
-          </p>
-        </div>
+        <div class="detail-copy" v-html="product.detail || '<p>暂无商品详情。</p>'"></div>
         <div class="spec-grid">
           <div>
             <span>商品品类</span>
-            <strong>{{ product.category }}</strong>
+            <strong>{{ product.categoryName }}</strong>
           </div>
           <div>
             <span>可选颜色</span>
-            <strong>{{ colorOptions.map((color) => color.name).join(' / ') }}</strong>
+            <strong>{{ colors.map((color) => color.name).join(' / ') }}</strong>
           </div>
           <div>
             <span>可选尺码</span>
-            <strong>{{ sizeOptions.join(' / ') }}</strong>
+            <strong>{{ sizes.map((size) => size.name).join(' / ') }}</strong>
           </div>
           <div>
             <span>发货说明</span>
@@ -415,7 +503,7 @@ function buyNow() {
     color 200ms ease;
 }
 
-.size-option:hover {
+.size-option:hover:not(:disabled) {
   border-color: var(--ink);
 }
 
@@ -423,6 +511,11 @@ function buyNow() {
   border-color: var(--forest);
   background: var(--forest);
   color: var(--paper);
+}
+
+.size-option:disabled {
+  cursor: not-allowed;
+  opacity: 0.32;
 }
 
 .quantity-group {
@@ -436,10 +529,16 @@ function buyNow() {
   margin-bottom: 0;
 }
 
+.stock-note {
+  margin: 14px 0 0;
+  color: var(--ink-soft);
+  font-size: 11px;
+}
+
 .detail-actions {
   display: flex;
   gap: 12px;
-  margin-top: 32px;
+  margin-top: 22px;
 }
 
 .detail-actions :deep(.el-button) {
@@ -504,7 +603,7 @@ function buyNow() {
   line-height: 2;
 }
 
-.detail-copy p {
+.detail-copy :deep(p) {
   margin: 0 0 16px;
 }
 

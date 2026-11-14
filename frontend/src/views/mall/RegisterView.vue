@@ -1,9 +1,13 @@
 <script setup>
 import { reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Lock, User } from '@element-plus/icons-vue'
 import AuthShell from '@/components/AuthShell.vue'
+import { useUserStore } from '@/stores/user'
 
+const router = useRouter()
+const userStore = useUserStore()
 const formRef = ref()
 const loading = ref(false)
 const form = reactive({
@@ -42,10 +46,15 @@ async function submit() {
     return
   }
   loading.value = true
-  setTimeout(() => {
+  try {
+    await userStore.register(form)
+    ElMessage.success('注册成功，请登录')
+    router.push('/login')
+  } catch {
+    // The request interceptor already displays the error message.
+  } finally {
     loading.value = false
-    ElMessage.info('注册接口将在 M1 接入')
-  }, 400)
+  }
 }
 </script>
 

@@ -14,7 +14,6 @@
   <rect x="320" y="340" width="90" height="34" fill="#20241f" opacity=".16"/>
   <path d="M365 374 L365 480" stroke="#f6f2e9" stroke-width="2" opacity=".5"/>
   <circle cx="365" cy="422" r="4" fill="#f6f2e9" opacity=".7"/>
-  <text x="54" y="646" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="34" fill="#20241f">儿童卡通运动套装</text>
-  <text x="54" y="684" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="13" fill="#5c6258" letter-spacing="4">ATELIER / KIDS</text>
-  <text x="54" y="716" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="12" fill="#5c6258">SOFT COTTON · SS26</text>
+  <line x1="54" y1="676" x2="210" y2="676" stroke="#20241f" stroke-opacity=".18"/>
+  <text x="54" y="704" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="11" fill="#5c6258" letter-spacing="4">衣序 / ATELIER</text>
 </svg>

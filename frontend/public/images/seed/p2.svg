@@ -18,7 +18,6 @@
   <circle cx="300" cy="450" r="4" fill="#5c6258"/>
   <path d="M225 300 L245 300 L245 560" stroke="#d8d2c4" stroke-width="1"/>
   <path d="M375 300 L355 300 L355 560" stroke="#d8d2c4" stroke-width="1"/>
-  <text x="54" y="646" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="34" fill="#20241f">商务免烫衬衫</text>
-  <text x="54" y="684" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="13" fill="#5c6258" letter-spacing="4">ATELIER / OFFICE</text>
-  <text x="54" y="716" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="12" fill="#5c6258">WRINKLE FREE · SS26</text>
+  <line x1="54" y1="676" x2="210" y2="676" stroke="#20241f" stroke-opacity=".18"/>
+  <text x="54" y="704" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="11" fill="#5c6258" letter-spacing="4">衣序 / ATELIER</text>
 </svg>

@@ -18,7 +18,6 @@
   <circle cx="300" cy="320" r="4" fill="#e8c96a"/>
   <circle cx="300" cy="350" r="4" fill="#e8c96a"/>
   <circle cx="300" cy="380" r="4" fill="#e8c96a"/>
-  <text x="54" y="646" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="34" fill="#20241f">复古水洗牛仔外套</text>
-  <text x="54" y="684" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="13" fill="#5c6258" letter-spacing="4">ATELIER / DENIM</text>
-  <text x="54" y="716" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="12" fill="#5c6258">VINTAGE WASH · SS26</text>
+  <line x1="54" y1="676" x2="210" y2="676" stroke="#20241f" stroke-opacity=".18"/>
+  <text x="54" y="704" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="11" fill="#5c6258" letter-spacing="4">衣序 / ATELIER</text>
 </svg>

@@ -13,7 +13,6 @@
   <path d="M265 300 L235 545" stroke="#f6f2e9" stroke-width="1" opacity=".16"/>
   <path d="M300 300 L300 545" stroke="#f6f2e9" stroke-width="1" opacity=".16"/>
   <path d="M335 300 L365 545" stroke="#f6f2e9" stroke-width="1" opacity=".16"/>
-  <text x="54" y="646" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="34" fill="#20241f">高腰A字半身裙</text>
-  <text x="54" y="684" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="13" fill="#5c6258" letter-spacing="4">ATELIER / SKIRT</text>
-  <text x="54" y="716" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="12" fill="#5c6258">HIGH WAIST · SS26</text>
+  <line x1="54" y1="676" x2="210" y2="676" stroke="#20241f" stroke-opacity=".18"/>
+  <text x="54" y="704" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="11" fill="#5c6258" letter-spacing="4">衣序 / ATELIER</text>
 </svg>
