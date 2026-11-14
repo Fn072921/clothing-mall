@@ -1,45 +1,192 @@
 <script setup>
-const stats = [
-  { label: '今日销售额', value: '¥ 12,860', note: '较昨日 +18.4%', tone: 'up' },
-  { label: '今日订单', value: '34', note: '较昨日 +6 单', tone: 'up' },
-  { label: '待发货', value: '8', note: '需要处理', tone: 'warn' },
-  { label: '用户总数', value: '126', note: '本周新增 12', tone: 'up' },
-  { label: '累计销售额', value: '¥ 98,420', note: '自 2026-01 起', tone: 'neutral' },
-]
+import { computed, onMounted, ref } from 'vue'
+import BaseChart from '@/components/BaseChart.vue'
+import OrderStatusTag from '@/components/OrderStatusTag.vue'
+import { getStatsOverview, getOrderStatusStats, getSalesTrend } from '@/api/adminStats'
+import { getAdminOrders } from '@/api/adminOrder'
+import { orderStatusLabel } from '@/utils/orderStatus'
+import { formatMoney } from '@/utils/format'
 
-const statusBars = [
-  { label: '待付款', count: 4, percent: 12, color: '#c98f8a' },
-  { label: '待发货', count: 8, percent: 24, color: '#e8c96a' },
-  { label: '待收货', count: 11, percent: 32, color: '#3e5a46' },
-  { label: '已完成', count: 9, percent: 27, color: '#8a9a86' },
-  { label: '已取消', count: 2, percent: 5, color: '#d8d2c4' },
-]
+const loading = ref(false)
+const overview = ref({
+  todaySales: 0,
+  todayOrders: 0,
+  pendingShipment: 0,
+  userCount: 0,
+  totalSales: 0,
+})
+const trend = ref([])
+const statusStats = ref([])
+const recentOrders = ref([])
 
-const recentOrders = [
-  { orderNo: '202611140001', customer: '林小满', amount: '¥ 328.00', status: '待发货', tone: 'paid', time: '今天 10:24' },
-  { orderNo: '202611140002', customer: '周予安', amount: '¥ 139.00', status: '待付款', tone: 'pending', time: '今天 10:08' },
-  { orderNo: '202611130018', customer: '陈一川', amount: '¥ 518.00', status: '待收货', tone: 'shipped', time: '昨天 19:42' },
-  { orderNo: '202611130017', customer: '苏晚晴', amount: '¥ 199.00', status: '已完成', tone: 'done', time: '昨天 16:15' },
-  { orderNo: '202611130016', customer: '许知夏', amount: '¥ 89.00', status: '已取消', tone: 'cancelled', time: '昨天 14:03' },
-]
+const today = new Date()
+const start = new Date(today)
+start.setDate(today.getDate() - 29)
+
+function localDate(date) {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+const todayLabel = localDate(today)
+
+const statCells = computed(() => [
+  { label: '今日销售额', value: `¥ ${formatMoney(overview.value.todaySales)}`, note: '含运费，已支付订单' },
+  { label: '今日订单', value: String(overview.value.todayOrders ?? 0), note: '含待付款订单' },
+  { label: '待发货', value: String(overview.value.pendingShipment ?? 0), note: '需要处理' },
+  { label: '用户总数', value: String(overview.value.userCount ?? 0), note: '商城会员' },
+  { label: '累计销售额', value: `¥ ${formatMoney(overview.value.totalSales)}`, note: '已支付订单' },
+])
+
+const hasStatusData = computed(() =>
+  statusStats.value.some((item) => Number(item.orderCount) > 0),
+)
+
+const trendOption = computed(() => ({
+  tooltip: {
+    trigger: 'axis',
+    backgroundColor: '#20241f',
+    borderWidth: 0,
+    textStyle: { color: '#f6f2e9', fontSize: 11 },
+  },
+  legend: {
+    top: 0,
+    right: 0,
+    itemWidth: 10,
+    itemHeight: 8,
+    textStyle: { color: '#5c6258', fontSize: 10 },
+  },
+  grid: { left: 50, right: 42, top: 36, bottom: 30 },
+  xAxis: {
+    type: 'category',
+    data: trend.value.map((item) => item.statDate.slice(5)),
+    axisLine: { lineStyle: { color: '#d8d2c4' } },
+    axisTick: { show: false },
+    axisLabel: { color: '#5c6258', fontSize: 9 },
+  },
+  yAxis: [
+    {
+      type: 'value',
+      name: '销售额',
+      nameTextStyle: { color: '#5c6258', fontSize: 10 },
+      axisLabel: { color: '#5c6258', fontSize: 9 },
+      splitLine: { lineStyle: { color: '#ece5d7' } },
+    },
+    {
+      type: 'value',
+      name: '订单',
+      nameTextStyle: { color: '#5c6258', fontSize: 10 },
+      axisLabel: { color: '#5c6258', fontSize: 9 },
+      splitLine: { show: false },
+    },
+  ],
+  series: [
+    {
+      name: '销售额',
+      type: 'line',
+      smooth: true,
+      symbol: 'none',
+      data: trend.value.map((item) => Number(item.salesAmount)),
+      lineStyle: { color: '#3e5a46', width: 2 },
+      areaStyle: { color: 'rgba(62, 90, 70, 0.10)' },
+      yAxisIndex: 0,
+    },
+    {
+      name: '订单数',
+      type: 'bar',
+      data: trend.value.map((item) => item.orderCount),
+      itemStyle: { color: 'rgba(232, 201, 106, 0.65)' },
+      barWidth: '38%',
+      yAxisIndex: 1,
+    },
+  ],
+}))
+
+const statusColors = {
+  0: '#c98f8a',
+  1: '#e8c96a',
+  2: '#3e5a46',
+  3: '#8a9a86',
+  4: '#d8d2c4',
+}
+
+const statusOption = computed(() => ({
+  tooltip: {
+    trigger: 'item',
+    backgroundColor: '#20241f',
+    borderWidth: 0,
+    textStyle: { color: '#f6f2e9', fontSize: 11 },
+  },
+  legend: {
+    bottom: 0,
+    left: 'center',
+    itemWidth: 8,
+    itemHeight: 8,
+    textStyle: { color: '#5c6258', fontSize: 10 },
+  },
+  series: [
+    {
+      type: 'pie',
+      radius: ['46%', '70%'],
+      center: ['50%', '42%'],
+      itemStyle: { borderColor: '#fffcf6', borderWidth: 2 },
+      label: { show: false },
+      data: statusStats.value
+        .filter((item) => Number(item.orderCount) > 0)
+        .map((item) => ({
+          name: orderStatusLabel(item.status),
+          value: Number(item.orderCount),
+          itemStyle: { color: statusColors[item.status] || '#d8d2c4' },
+        })),
+    },
+  ],
+}))
+
+async function fetchDashboard() {
+  loading.value = true
+  try {
+    const [overviewData, trendData, statusData, ordersData] = await Promise.all([
+      getStatsOverview(),
+      getSalesTrend({
+        granularity: 'day',
+        startDate: localDate(start),
+        endDate: todayLabel,
+      }),
+      getOrderStatusStats({ startDate: localDate(start), endDate: todayLabel }),
+      getAdminOrders({ pageNum: 1, pageSize: 5 }),
+    ])
+    overview.value = overviewData
+    trend.value = trendData
+    statusStats.value = statusData
+    recentOrders.value = ordersData.list || []
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(fetchDashboard)
 </script>
 
 <template>
-  <div class="dashboard">
+  <div class="dashboard" v-loading="loading">
     <header class="dashboard-head">
       <div>
         <p class="kicker">运营概览</p>
         <h2>今天的生意怎么样</h2>
-        <p class="dashboard-lede">数据每 5 分钟更新一次，当前展示的是演示数据。</p>
+        <p class="dashboard-lede">
+          数据来自真实订单。首次启动会自动生成 18 条演示订单，用于课程答辩展示。
+        </p>
       </div>
-      <span class="tag">2026-11-14 · 周六</span>
+      <span class="tag">{{ todayLabel }}</span>
     </header>
 
     <section class="stat-ledger" aria-label="核心指标">
-      <div v-for="stat in stats" :key="stat.label" class="stat-cell">
+      <div v-for="stat in statCells" :key="stat.label" class="stat-cell">
         <p class="stat-label">{{ stat.label }}</p>
         <p class="stat-value">{{ stat.value }}</p>
-        <p class="stat-note" :class="stat.tone">{{ stat.note }}</p>
+        <p class="stat-note">{{ stat.note }}</p>
       </div>
     </section>
 
@@ -48,75 +195,23 @@ const recentOrders = [
         <div class="panel-head">
           <div>
             <p class="kicker">销售趋势</p>
-            <h3>近 30 天销售额</h3>
+            <h3>近 30 天销售额与订单量</h3>
           </div>
-          <span class="panel-meta">单位：元</span>
+          <span class="panel-meta">按日统计</span>
         </div>
-
-        <svg class="trend-chart" viewBox="0 0 680 250" role="img" aria-label="近 30 天销售额趋势">
-          <defs>
-            <linearGradient id="trend-fill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#3e5a46" stop-opacity="0.24" />
-              <stop offset="100%" stop-color="#3e5a46" stop-opacity="0" />
-            </linearGradient>
-          </defs>
-          <g stroke="#e4ddcf" stroke-width="1">
-            <line x1="0" y1="30" x2="680" y2="30" />
-            <line x1="0" y1="80" x2="680" y2="80" />
-            <line x1="0" y1="130" x2="680" y2="130" />
-            <line x1="0" y1="180" x2="680" y2="180" />
-            <line x1="0" y1="230" x2="680" y2="230" />
-          </g>
-          <g fill="#8d9389" font-size="10" font-family="PingFang SC, Microsoft YaHei, sans-serif">
-            <text x="2" y="24">15k</text>
-            <text x="2" y="74">10k</text>
-            <text x="2" y="124">5k</text>
-            <text x="2" y="174">0</text>
-          </g>
-          <path
-            d="M0 196 L40 178 L80 186 L120 152 L160 163 L200 132 L240 146 L280 112 L320 122 L360 96 L400 106 L440 82 L480 94 L520 68 L560 78 L600 52 L640 62 L680 38 L680 230 L0 230 Z"
-            fill="url(#trend-fill)"
-          />
-          <polyline
-            points="0,196 40,178 80,186 120,152 160,163 200,132 240,146 280,112 320,122 360,96 400,106 440,82 480,94 520,68 560,78 600,52 640,62 680,38"
-            fill="none"
-            stroke="#3e5a46"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            vector-effect="non-scaling-stroke"
-          />
-          <circle cx="680" cy="38" r="4" fill="#e8c96a" stroke="#3e5a46" stroke-width="1.5" />
-          <g fill="#8d9389" font-size="10" font-family="PingFang SC, Microsoft YaHei, sans-serif">
-            <text x="0" y="248">10-16</text>
-            <text x="160" y="248">10-23</text>
-            <text x="320" y="248">10-30</text>
-            <text x="480" y="248">11-06</text>
-            <text x="640" y="248">11-13</text>
-          </g>
-        </svg>
+        <BaseChart :option="trendOption" height="300px" />
       </section>
 
       <section class="panel status-panel">
         <div class="panel-head">
           <div>
             <p class="kicker">订单状态</p>
-            <h3>今天要处理什么</h3>
+            <h3>近 30 天分布</h3>
           </div>
-          <span class="panel-meta">共 34 单</span>
+          <span class="panel-meta">全部订单</span>
         </div>
-        <div class="status-list">
-          <div v-for="bar in statusBars" :key="bar.label" class="status-row">
-            <div class="status-row-head">
-              <span>{{ bar.label }}</span>
-              <strong class="price">{{ bar.count }}</strong>
-            </div>
-            <div class="status-track">
-              <span :style="{ width: `${bar.percent}%`, backgroundColor: bar.color }"></span>
-            </div>
-          </div>
-        </div>
-        <p class="status-note">待发货订单建议在 24 小时内处理，避免影响店铺评分。</p>
+        <BaseChart v-if="hasStatusData" :option="statusOption" height="280px" />
+        <p v-else class="chart-empty">近 30 天还没有订单数据。</p>
       </section>
     </div>
 
@@ -134,7 +229,7 @@ const recentOrders = [
           <thead>
             <tr>
               <th>订单号</th>
-              <th>客户</th>
+              <th>收货人</th>
               <th>金额</th>
               <th>状态</th>
               <th>下单时间</th>
@@ -142,13 +237,18 @@ const recentOrders = [
           </thead>
           <tbody>
             <tr v-for="order in recentOrders" :key="order.orderNo">
-              <td class="order-no">{{ order.orderNo }}</td>
-              <td>{{ order.customer }}</td>
-              <td class="price">{{ order.amount }}</td>
-              <td>
-                <span class="status-tag" :class="order.tone">{{ order.status }}</span>
+              <td class="order-no">
+                <router-link :to="`/admin/orders/${order.orderNo}`">
+                  {{ order.orderNo }}
+                </router-link>
               </td>
-              <td class="muted">{{ order.time }}</td>
+              <td>{{ order.receiver || '—' }}</td>
+              <td class="price">¥ {{ formatMoney(order.payAmount) }}</td>
+              <td><OrderStatusTag :status="order.status" /></td>
+              <td class="muted">{{ order.createTime }}</td>
+            </tr>
+            <tr v-if="!recentOrders.length">
+              <td colspan="5" class="empty-row">暂无订单</td>
             </tr>
           </tbody>
         </table>
@@ -206,7 +306,7 @@ const recentOrders = [
 .stat-value {
   margin: 10px 0 0;
   font-family: var(--font-serif);
-  font-size: 28px;
+  font-size: 26px;
   line-height: 1.1;
 }
 
@@ -214,14 +314,6 @@ const recentOrders = [
   margin: 9px 0 0;
   color: var(--ink-soft);
   font-size: 10px;
-}
-
-.stat-note.up {
-  color: var(--forest);
-}
-
-.stat-note.warn {
-  color: #a16b3a;
 }
 
 .dashboard-grid {
@@ -265,51 +357,12 @@ const recentOrders = [
   color: var(--ink);
 }
 
-.trend-chart {
-  display: block;
-  width: 100%;
-  height: auto;
-  margin-top: 18px;
-}
-
-.status-list {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  margin-top: 28px;
-}
-
-.status-row-head {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 7px;
+.chart-empty {
+  margin: 0;
+  padding: 90px 0;
   color: var(--ink-soft);
-  font-size: 11px;
-}
-
-.status-row-head strong {
-  color: var(--ink);
-  font-weight: 600;
-}
-
-.status-track {
-  height: 4px;
-  background: var(--paper-deep);
-}
-
-.status-track span {
-  display: block;
-  height: 100%;
-}
-
-.status-note {
-  margin: 28px 0 0;
-  padding-top: 16px;
-  border-top: 1px dashed var(--line);
-  color: var(--ink-soft);
-  font-size: 10px;
-  line-height: 1.8;
+  font-size: 12px;
+  text-align: center;
 }
 
 .orders-panel {
@@ -351,39 +404,13 @@ const recentOrders = [
   letter-spacing: 0.02em;
 }
 
-.status-tag {
-  display: inline-block;
-  padding: 3px 8px;
-  border: 1px solid var(--line);
-  font-size: 10px;
-}
-
-.status-tag.pending {
-  border-color: rgba(201, 143, 138, 0.5);
-  background: rgba(201, 143, 138, 0.1);
-  color: #8f5f5b;
-}
-
-.status-tag.paid {
-  border-color: rgba(232, 201, 106, 0.6);
-  background: rgba(232, 201, 106, 0.16);
-  color: #7d6424;
-}
-
-.status-tag.shipped {
-  border-color: rgba(62, 90, 70, 0.4);
-  background: rgba(62, 90, 70, 0.08);
+.order-no a:hover {
   color: var(--forest);
 }
 
-.status-tag.done {
-  border-color: rgba(138, 154, 134, 0.5);
-  background: rgba(138, 154, 134, 0.12);
-  color: #52654a;
-}
-
-.status-tag.cancelled {
+.empty-row {
   color: var(--ink-soft);
+  text-align: center;
 }
 
 @media (max-width: 1100px) {
