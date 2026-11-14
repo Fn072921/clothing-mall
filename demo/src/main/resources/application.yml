@@ -36,3 +36,5 @@ app:
   upload:
     dir: ./uploads
     url-prefix: /uploads/
+  demo-data:
+    enabled: true
