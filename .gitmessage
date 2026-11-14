@@ -1,0 +1,8 @@
+<type>(<scope>): <subject>
+
+# Body (optional): explain why and what changed.
+#
+# Types: feat, fix, refactor, docs, test, chore, build, perf, style
+# Scopes: auth, product, sku, cart, order, payment, stats, admin-ui, mall-ui, db, config, docs
+# Subject: English, imperative, lowercase, no trailing period, <= 72 chars.
+# One logical change per commit; keep the project buildable.
