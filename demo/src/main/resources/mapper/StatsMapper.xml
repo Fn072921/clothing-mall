@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.clothing.mapper.StatsMapper">
+
+    <select id="todaySales" resultType="java.math.BigDecimal">
+        SELECT COALESCE(SUM(pay_amount), 0)
+        FROM orders
+        WHERE status IN (1, 2, 3)
+          AND DATE(create_time) = CURDATE()
+    </select>
+
+    <select id="todayOrderCount" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM orders
+        WHERE DATE(create_time) = CURDATE()
+    </select>
+
+    <select id="pendingShipmentCount" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM orders
+        WHERE status = 1
+    </select>
+
+    <select id="userCount" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM sys_user
+        WHERE role = 'USER'
+          AND status = 1
+          AND is_deleted = 0
+    </select>
+
+    <select id="totalSales" resultType="java.math.BigDecimal">
+        SELECT COALESCE(SUM(pay_amount), 0)
+        FROM orders
+        WHERE status IN (1, 2, 3)
+    </select>
+
+    <select id="salesTrend" resultType="com.example.clothing.vo.SalesTrendVO">
+        SELECT
+        <choose>
+            <when test="granularity == 'month'">
+                DATE_FORMAT(create_time, '%Y-%m')
+            </when>
+            <otherwise>
+                DATE_FORMAT(create_time, '%Y-%m-%d')
+            </otherwise>
+        </choose> AS stat_date,
+        COUNT(*) AS order_count,
+        COALESCE(SUM(pay_amount), 0) AS sales_amount
+        FROM orders
+        WHERE status IN (1, 2, 3)
+          AND create_time &gt;= #{start}
+          AND create_time &lt; #{end}
+        GROUP BY stat_date
+        ORDER BY stat_date
+    </select>
+
+    <select id="categorySales" resultType="com.example.clothing.vo.CategorySalesVO">
+        SELECT oi.category_id,
+               oi.category_name,
+               SUM(oi.quantity) AS sales_quantity,
+               SUM(oi.subtotal) AS sales_amount
+        FROM order_item oi
+        JOIN orders o ON o.id = oi.order_id
+        WHERE o.status IN (1, 2, 3)
+          AND o.create_time &gt;= #{start}
+          AND o.create_time &lt; #{end}
+        GROUP BY oi.category_id, oi.category_name
+        ORDER BY sales_amount DESC
+    </select>
+
+    <select id="topProducts" resultType="com.example.clothing.vo.TopProductVO">
+        SELECT oi.product_id,
+               oi.product_name,
+               SUM(oi.quantity) AS sales_quantity,
+               SUM(oi.subtotal) AS sales_amount
+        FROM order_item oi
+        JOIN orders o ON o.id = oi.order_id
+        WHERE o.status IN (1, 2, 3)
+          AND o.create_time &gt;= #{start}
+          AND o.create_time &lt; #{end}
+        GROUP BY oi.product_id, oi.product_name
+        ORDER BY sales_quantity DESC, sales_amount DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="orderStatus" resultType="com.example.clothing.vo.OrderStatusVO">
+        SELECT status,
+               COUNT(*) AS order_count
+        FROM orders
+        WHERE create_time &gt;= #{start}
+          AND create_time &lt; #{end}
+        GROUP BY status
+        ORDER BY status
+    </select>
+
+</mapper>
