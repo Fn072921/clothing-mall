@@ -9,10 +9,12 @@ import com.example.clothing.common.exception.BusinessException;
 import com.example.clothing.common.result.PageResult;
 import com.example.clothing.common.result.ResultCode;
 import com.example.clothing.common.util.OrderNoUtil;
+import com.example.clothing.dto.AdminOrderQueryDTO;
 import com.example.clothing.dto.OrderCreateDTO;
 import com.example.clothing.dto.OrderItemRequest;
 import com.example.clothing.dto.OrderPreviewDTO;
 import com.example.clothing.dto.OrderQueryDTO;
+import com.example.clothing.dto.ShipDTO;
 import com.example.clothing.entity.Address;
 import com.example.clothing.entity.CartItem;
 import com.example.clothing.entity.Category;
@@ -41,6 +43,7 @@ import com.example.clothing.vo.OrderPreviewVO;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -151,8 +154,34 @@ public class OrderServiceImpl implements OrderService {
         if (query.getStatus() != null) {
             wrapper.eq(Order::getStatus, query.getStatus());
         }
+        return buildPageResult(orderMapper.selectPage(page, wrapper));
+    }
 
-        IPage<Order> result = orderMapper.selectPage(page, wrapper);
+    @Override
+    public PageResult<OrderListVO> adminPage(AdminOrderQueryDTO query) {
+        Page<Order> page = new Page<>(safePageNum(query.getPageNum()), safePageSize(query.getPageSize()));
+        LambdaQueryWrapper<Order> wrapper = new LambdaQueryWrapper<Order>()
+                .orderByDesc(Order::getCreateTime)
+                .orderByDesc(Order::getId);
+        if (StringUtils.hasText(query.getOrderNo())) {
+            wrapper.like(Order::getOrderNo, query.getOrderNo().trim());
+        }
+        if (query.getStatus() != null) {
+            wrapper.eq(Order::getStatus, query.getStatus());
+        }
+        if (StringUtils.hasText(query.getReceiverPhone())) {
+            wrapper.like(Order::getPhone, query.getReceiverPhone().trim());
+        }
+        if (query.getStartDate() != null) {
+            wrapper.ge(Order::getCreateTime, query.getStartDate().atStartOfDay());
+        }
+        if (query.getEndDate() != null) {
+            wrapper.lt(Order::getCreateTime, query.getEndDate().plusDays(1).atStartOfDay());
+        }
+        return buildPageResult(orderMapper.selectPage(page, wrapper));
+    }
+
+    private PageResult<OrderListVO> buildPageResult(IPage<Order> result) {
         List<Order> orders = result.getRecords();
         if (orders.isEmpty()) {
             return PageResult.of(List.<OrderListVO>of(), result.getTotal(), result.getCurrent(), result.getSize());
@@ -175,6 +204,7 @@ public class OrderServiceImpl implements OrderService {
             vo.setFreightAmount(order.getFreightAmount());
             vo.setPayAmount(order.getPayAmount());
             vo.setReceiver(order.getReceiver());
+            vo.setPhone(order.getPhone());
             vo.setCreateTime(order.getCreateTime());
             vo.setItemCount(items.stream().mapToInt(OrderItem::getQuantity).sum());
             vo.setItems(items.stream().map(this::toOrderItemVO).toList());
@@ -192,6 +222,72 @@ public class OrderServiceImpl implements OrderService {
                         .eq(OrderItem::getOrderId, order.getId())
                         .orderByAsc(OrderItem::getId));
         return toDetailVO(order, items);
+    }
+
+    @Override
+    public OrderDetailVO adminDetail(String orderNo) {
+        Order order = requireOrder(orderNo);
+        List<OrderItem> items = orderItemMapper.selectList(
+                new LambdaQueryWrapper<OrderItem>()
+                        .eq(OrderItem::getOrderId, order.getId())
+                        .orderByAsc(OrderItem::getId));
+        return toDetailVO(order, items);
+    }
+
+    @Override
+    public void adminShip(String orderNo, ShipDTO dto) {
+        Order order = requireOrder(orderNo);
+        if (order.getStatus() == null || order.getStatus() != OrderStatus.PENDING_SHIPMENT.getCode()) {
+            throw new BusinessException(ResultCode.ORDER_STATUS_ERROR);
+        }
+
+        int affected = orderMapper.update(null, new LambdaUpdateWrapper<Order>()
+                .eq(Order::getId, order.getId())
+                .eq(Order::getStatus, OrderStatus.PENDING_SHIPMENT.getCode())
+                .set(Order::getStatus, OrderStatus.PENDING_RECEIPT.getCode())
+                .set(Order::getLogisticsCompany, dto.getLogisticsCompany().trim())
+                .set(Order::getLogisticsNo, dto.getLogisticsNo().trim())
+                .set(Order::getShipTime, LocalDateTime.now()));
+        if (affected != 1) {
+            throw new BusinessException(ResultCode.ORDER_STATUS_ERROR);
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void adminCancel(String orderNo) {
+        Order order = requireOrder(orderNo);
+        if (order.getStatus() == null
+                || (order.getStatus() != OrderStatus.PENDING_PAYMENT.getCode()
+                && order.getStatus() != OrderStatus.PENDING_SHIPMENT.getCode())) {
+            throw new BusinessException(ResultCode.ORDER_STATUS_ERROR);
+        }
+
+        int affected = orderMapper.update(null, new LambdaUpdateWrapper<Order>()
+                .eq(Order::getId, order.getId())
+                .in(Order::getStatus,
+                        OrderStatus.PENDING_PAYMENT.getCode(),
+                        OrderStatus.PENDING_SHIPMENT.getCode())
+                .set(Order::getStatus, OrderStatus.CANCELLED.getCode())
+                .set(Order::getCancelTime, LocalDateTime.now()));
+        if (affected != 1) {
+            throw new BusinessException(ResultCode.ORDER_STATUS_ERROR);
+        }
+
+        List<OrderItem> items = orderItemMapper.selectList(
+                new LambdaQueryWrapper<OrderItem>().eq(OrderItem::getOrderId, order.getId()));
+        for (OrderItem item : items) {
+            productSkuMapper.restoreStock(item.getSkuId(), item.getQuantity());
+        }
+    }
+
+    private Order requireOrder(String orderNo) {
+        Order order = orderMapper.selectOne(
+                new LambdaQueryWrapper<Order>().eq(Order::getOrderNo, orderNo));
+        if (order == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND.getCode(), "订单不存在");
+        }
+        return order;
     }
 
     @Override

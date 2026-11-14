@@ -16,6 +16,7 @@ public class OrderListVO {
     private BigDecimal freightAmount;
     private BigDecimal payAmount;
     private String receiver;
+    private String phone;
     private Integer itemCount;
 
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
