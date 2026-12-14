@@ -103,6 +103,21 @@ npm run dev
 | 管理员 | admin | admin123 | `/admin/login` |
 | 商城用户 | user | user123 | `/login` |
 
+### 6. 启动导购 Agent（可选）
+
+商城登录后右下角的「搭配顾问」由独立的 Python FastAPI 服务提供，只读查询商品和自己的订单，使用 OpenAI 兼容的模型接口。
+
+```bash
+cd agent
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+copy .env.example .env   # 填入 LLM_API_KEY 等配置
+python -m uvicorn app.main:app --port 8001
+```
+
+需要先启动 MySQL 和 Spring Boot。Agent 首次启动会在同一库中自动创建 `agent_conversation`、`agent_message` 两张表，不修改业务表；未配置模型密钥时其他页面不受影响，只有助手返回不可用。详细配置、接口和限制见 [agent/README.md](agent/README.md)。
+
 ## 主要页面
 
 - 商城：首页、全部商品、商品详情、购物车、结算、支付、我的订单、订单详情、收货地址
