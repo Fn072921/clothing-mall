@@ -30,3 +30,9 @@ __pycache__/
 Thumbs.db
 ~$*
 *.doc
+
+# Local course submission materials
+/_assets/
+/*.pdf
+/*.docx
+/*.zip
