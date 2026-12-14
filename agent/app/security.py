@@ -45,7 +45,12 @@ async def get_current_user(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="商城服务暂时不可用，请稍后再试",
         ) from None
-    except JavaAPIError:
-        raise _unauthorized() from None
+    except JavaAPIError as exc:
+        if exc.status_code in (401, 403) or exc.code in (401, 403):
+            raise _unauthorized() from None
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="商城服务暂时不可用，请稍后再试",
+        ) from None
 
     return CurrentUser(id=user.id, username=user.username, role=user.role, token=token)

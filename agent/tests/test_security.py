@@ -5,7 +5,7 @@ from fastapi import HTTPException
 from fastapi.security import HTTPAuthorizationCredentials
 from starlette.requests import Request
 
-from app.java_api import JavaUnauthorized, JavaUnavailable, JavaUser
+from app.java_api import JavaAPIError, JavaUnauthorized, JavaUnavailable, JavaUser
 from app.security import CurrentUser, get_current_user
 
 
@@ -63,6 +63,15 @@ async def test_java_unauthorized_maps_to_401():
 
 async def test_java_outage_maps_to_503():
     java = _AuthJava(JavaUnavailable())
+
+    with pytest.raises(HTTPException) as exc_info:
+        await get_current_user(_request(java), _creds())
+
+    assert exc_info.value.status_code == 503
+
+
+async def test_java_server_error_maps_to_503_instead_of_logout():
+    java = _AuthJava(JavaAPIError("内部错误", status_code=500, code=500))
 
     with pytest.raises(HTTPException) as exc_info:
         await get_current_user(_request(java), _creds())
