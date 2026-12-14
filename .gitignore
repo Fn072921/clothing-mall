@@ -18,6 +18,13 @@ frontend/.env.local
 demo/uploads/
 *.log
 
+# Python / Agent
+agent/.venv/
+agent/.env
+__pycache__/
+*.pyc
+.pytest_cache/
+
 # OS / Office
 .DS_Store
 Thumbs.db
