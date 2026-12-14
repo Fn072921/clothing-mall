@@ -7,6 +7,7 @@ import {
   register as registerApi,
 } from '@/api/auth'
 import { clearAuth, getToken, getUser, setToken, setUser } from '@/utils/auth'
+import { useAgentStore } from '@/stores/agent'
 
 export const useUserStore = defineStore('user', () => {
   const token = ref(getToken())
@@ -19,6 +20,7 @@ export const useUserStore = defineStore('user', () => {
   )
 
   function applyLogin(data) {
+    useAgentStore().reset()
     token.value = data.token
     userInfo.value = data.user
     setToken(data.token)
@@ -49,6 +51,7 @@ export const useUserStore = defineStore('user', () => {
   }
 
   function logout() {
+    useAgentStore().reset()
     token.value = ''
     userInfo.value = null
     clearAuth()

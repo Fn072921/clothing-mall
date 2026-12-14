@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ArrowDown, Search, ShoppingBag } from '@element-plus/icons-vue'
 import { useUserStore } from '@/stores/user'
 import { useCartStore } from '@/stores/cart'
+import AgentLauncher from '@/components/agent/AgentLauncher.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -134,6 +135,8 @@ function handleUserCommand(command) {
         <span>Spring Boot + Vue 3</span>
       </div>
     </footer>
+
+    <AgentLauncher v-if="userStore.isLogin" />
   </div>
 </template>
 
