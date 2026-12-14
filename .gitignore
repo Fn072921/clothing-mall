@@ -21,6 +21,7 @@ demo/uploads/
 # Python / Agent
 agent/.venv/
 agent/.env
+agent/eval/results/
 __pycache__/
 *.pyc
 .pytest_cache/

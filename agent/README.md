@@ -115,6 +115,30 @@ pytest
 
 测试不依赖真实模型和 Java 服务：使用 SQLite、假 Java 客户端和脚本化模型，覆盖工具筛选/脱敏、工具循环与轮数上限、SSE 事件、会话隔离、并发锁、限流、登录过期和错误降级。
 
+## 评测
+
+每轮回答的 token 与延迟都会落库（表 `agent_run_metric`）：模型侧在流式请求里带 `stream_options.include_usage`，取回 `prompt_tokens` / `completion_tokens`；服务端另记 `first_token_ms`（从进入生成到第一个文本增量，含前面的工具轮次耗时）、`total_ms`、`tool_rounds`、`tool_calls`、`tool_errors`。浏览器中断的轮次不计量。
+
+```bash
+cd agent
+# Windows
+.venv/Scripts/python.exe eval/run_eval.py            # 全量 40 题
+.venv/Scripts/python.exe eval/run_eval.py --limit 5  # 先小跑
+.venv/Scripts/python.exe eval/run_eval.py --group F  # 只跑订单组
+.venv/Scripts/python.exe eval/run_eval.py --offline  # 不连模型和商城，只自检评测链路
+```
+
+`eval/questions.jsonl` 每题写清提问（可多轮）和期望要点，判分逻辑在 `eval/grade.py`，是纯函数、由 `tests/test_eval_grading.py` 覆盖。live 模式需要 Spring Boot 在 `JAVA_API_BASE_URL`、MySQL 可连、`.env` 里有模型 key，默认用演示账号 `user/user123` 登录（可 `--token` 复用）。结果写入 `eval/results/<时间>.json|.md`。
+
+断言维度：该调的工具、不该调的工具、条件是否真传进了工具参数（预算、尺码、排序）、期望要点是否出现、是否提到本轮工具没返回的商品名/订单号/物流单号、回答里是否漏出手机号。
+
+口径限制，别把这些数字当成模型能力：
+
+- 通过率 = 期望要点全部命中的题数占比，由脚本断言判定，不是人工评分，也不是 LLM 裁判。
+- 编造检测的"允许集合"取 Java 当轮实际返回的字段并集，比模型看到的内容（工具层还会截断到 8 条）更宽，因此编造率是**下界**。
+- 期望要点里带 `seed: true` 的题依赖 `demo/sql/02_data.sql` 的初始商品数据（价格 59/89/129/139/199/259）；改过演示数据后这些题需要跟着改。
+- `--offline` 的回答是脚本伪造的，通过率没有意义，只用来验证驱动、埋点和报告能跑通。
+
 ## 注意
 
 - V1 按**单进程**运行（`uvicorn` 单 worker）。并发锁和限流保存在进程内存，不要直接开多个 worker；需要横向扩展时把这两项换成数据库或 Redis。
