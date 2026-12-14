@@ -7,10 +7,16 @@ from sqlalchemy import text
 from app.config import Settings, get_settings
 from app.db import Database
 from app.java_api import JavaAPI
+from app.limits import ActiveRuns, SlidingWindowLimiter
+from app.llm import LLMClient, OpenAICompatibleLLM
+from app.routes import router
+from app.tools import build_registry
 
 
 def create_app(
-    settings: Settings | None = None, java_api: JavaAPI | None = None
+    settings: Settings | None = None,
+    java_api: JavaAPI | None = None,
+    llm: LLMClient | None = None,
 ) -> FastAPI:
     app_settings = settings or get_settings()
 
@@ -23,6 +29,10 @@ def create_app(
         )
         app.state.db = db
         app.state.java = java
+        app.state.llm = llm or OpenAICompatibleLLM(app_settings)
+        app.state.registry = build_registry()
+        app.state.limiter = SlidingWindowLimiter(app_settings.rate_limit_per_minute)
+        app.state.active_runs = ActiveRuns()
         try:
             yield
         finally:
@@ -31,6 +41,7 @@ def create_app(
 
     app = FastAPI(title="衣序商城导购 Agent", version="1.0.0", lifespan=lifespan)
     app.state.settings = app_settings
+    app.include_router(router)
 
     @app.get("/health")
     async def health(request: Request) -> JSONResponse:
