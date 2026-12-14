@@ -6,19 +6,27 @@ from sqlalchemy import text
 
 from app.config import Settings, get_settings
 from app.db import Database
+from app.java_api import JavaAPI
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None, java_api: JavaAPI | None = None
+) -> FastAPI:
     app_settings = settings or get_settings()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         db = Database(app_settings.agent_database_url)
         await db.create_schema()
+        java = java_api or JavaAPI(
+            app_settings.java_api_base_url, timeout=app_settings.tool_timeout_seconds
+        )
         app.state.db = db
+        app.state.java = java
         try:
             yield
         finally:
+            await java.close()
             await db.dispose()
 
     app = FastAPI(title="衣序商城导购 Agent", version="1.0.0", lifespan=lifespan)
