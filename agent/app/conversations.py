@@ -3,7 +3,7 @@ from typing import Any
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.db import Conversation, Message, utcnow
+from app.db import Conversation, Message, RunMetric, utcnow
 
 _TITLE_LIMIT = 30
 
@@ -173,6 +173,30 @@ async def finalize_draft(
         conversation = await session.get(Conversation, message.conversation_id)
         if conversation is not None:
             conversation.updated_at = utcnow()
+        await session.commit()
+
+
+async def record_run_metric(
+    session_factory: async_sessionmaker[AsyncSession],
+    *,
+    conversation_id: int,
+    message_id: int,
+    user_id: int,
+    status: str,
+    model: str,
+    metrics: dict[str, int],
+) -> None:
+    async with session_factory() as session:
+        session.add(
+            RunMetric(
+                conversation_id=conversation_id,
+                message_id=message_id,
+                user_id=user_id,
+                status=status,
+                model=model,
+                **metrics,
+            )
+        )
         await session.commit()
 
 

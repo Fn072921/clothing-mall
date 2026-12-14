@@ -75,14 +75,41 @@ class AgentRunner:
         self.cards: list[dict[str, Any]] = []
         self.tool_calls: list[dict[str, Any]] = []
         self.error: dict[str, str] | None = None
+        self.prompt_tokens = 0
+        self.completion_tokens = 0
+        self.first_token_ms: int | None = None
+        self.total_ms = 0
+        self.tool_rounds = 0
+        self.tool_errors = 0
+
+    def metrics(self) -> dict[str, int]:
+        return {
+            "prompt_tokens": self.prompt_tokens,
+            "completion_tokens": self.completion_tokens,
+            "total_tokens": self.prompt_tokens + self.completion_tokens,
+            "first_token_ms": self.first_token_ms or 0,
+            "total_ms": self.total_ms,
+            "tool_rounds": self.tool_rounds,
+            "tool_calls": len(self.tool_calls),
+            "tool_errors": self.tool_errors,
+        }
 
     async def stream(self, history: list[dict[str, str]]) -> AsyncIterator[dict[str, Any]]:
+        started = time.perf_counter()
+        try:
+            async for event in self._stream(history, started):
+                yield event
+        finally:
+            self.total_ms = _elapsed_ms(started)
+
+    async def _stream(
+        self, history: list[dict[str, str]], started: float
+    ) -> AsyncIterator[dict[str, Any]]:
         messages: list[dict[str, Any]] = [
             {"role": "system", "content": build_system_prompt()},
             *history,
         ]
         collector = CardCollector()
-        tool_rounds = 0
 
         while True:
             turn_text = ""
@@ -92,11 +119,16 @@ class AgentRunner:
                     messages, self.registry.specs()
                 ):
                     if isinstance(event, LLMTextDelta):
+                        if self.first_token_ms is None:
+                            self.first_token_ms = _elapsed_ms(started)
                         turn_text += event.text
                         self.text += event.text
                         yield {"type": "delta", "text": event.text}
                     elif isinstance(event, LLMTurnEnd):
                         calls = event.tool_calls
+                        if event.usage is not None:
+                            self.prompt_tokens += event.usage.prompt_tokens
+                            self.completion_tokens += event.usage.completion_tokens
             except LLMError as exc:
                 self.error = {"code": "llm_unavailable", "message": str(exc)}
                 yield {"type": "error", **self.error}
@@ -110,7 +142,7 @@ class AgentRunner:
                     yield {"type": "delta", "text": fallback}
                 return
 
-            if tool_rounds >= self.max_tool_rounds:
+            if self.tool_rounds >= self.max_tool_rounds:
                 fallback = (
                     ("\n\n" if self.text.strip() else "") + _LIMIT_MESSAGE
                 )
@@ -119,7 +151,7 @@ class AgentRunner:
                 yield {"type": "delta", "text": fallback}
                 return
 
-            tool_rounds += 1
+            self.tool_rounds += 1
             messages.append(
                 {
                     "role": "assistant",
@@ -196,6 +228,7 @@ class AgentRunner:
             }
             return content, record
 
+        self.tool_errors += 1
         record = {
             "name": call.name,
             "arguments": _clip(

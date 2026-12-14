@@ -24,8 +24,16 @@ class ToolCall:
 
 
 @dataclass(frozen=True)
+class LLMUsage:
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    total_tokens: int = 0
+
+
+@dataclass(frozen=True)
 class LLMTurnEnd:
     tool_calls: list[ToolCall] = field(default_factory=list)
+    usage: LLMUsage | None = None
 
 
 class LLMClient(Protocol):
@@ -58,17 +66,26 @@ class OpenAICompatibleLLM:
             raise LLMError("模型服务未配置，请联系管理员")
 
         pending: dict[int, dict[str, str]] = {}
+        usage: LLMUsage | None = None
         try:
             kwargs: dict[str, Any] = {
                 "model": self._settings.llm_model,
                 "messages": messages,
                 "stream": True,
                 "temperature": 0.3,
+                "stream_options": {"include_usage": True},
             }
             if tools:
                 kwargs["tools"] = tools
             stream = await self._client.chat.completions.create(**kwargs)
             async for chunk in stream:
+                raw_usage = getattr(chunk, "usage", None)
+                if raw_usage is not None:
+                    usage = LLMUsage(
+                        prompt_tokens=_token_count(raw_usage, "prompt_tokens"),
+                        completion_tokens=_token_count(raw_usage, "completion_tokens"),
+                        total_tokens=_token_count(raw_usage, "total_tokens"),
+                    )
                 choices = getattr(chunk, "choices", None)
                 if not choices:
                     continue
@@ -114,4 +131,9 @@ class OpenAICompatibleLLM:
                     arguments=slot["arguments"] or "{}",
                 )
             )
-        yield LLMTurnEnd(tool_calls=calls)
+        yield LLMTurnEnd(tool_calls=calls, usage=usage)
+
+
+def _token_count(usage: Any, field: str) -> int:
+    value = getattr(usage, field, None)
+    return int(value) if isinstance(value, (int, float)) else 0

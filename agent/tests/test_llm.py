@@ -7,6 +7,7 @@ from app.llm import (
     LLMError,
     LLMTextDelta,
     LLMTurnEnd,
+    LLMUsage,
     OpenAICompatibleLLM,
     ToolCall,
 )
@@ -90,6 +91,36 @@ async def test_empty_tools_are_not_sent_to_provider():
     await _stream(llm.stream_turn([{"role": "user", "content": "hi"}], []))
 
     assert "tools" not in completions.kwargs
+
+
+async def test_usage_arrives_on_the_choiceless_final_chunk():
+    async def chunks():
+        yield _chunk("好的")
+        yield SimpleNamespace(
+            choices=[],
+            usage=SimpleNamespace(
+                prompt_tokens=120, completion_tokens=18, total_tokens=138
+            ),
+        )
+
+    completions = _FakeCompletions(stream=chunks())
+    llm = _llm(completions)
+
+    events = await _stream(llm.stream_turn([{"role": "user", "content": "hi"}], []))
+
+    assert events[-1].usage == LLMUsage(120, 18, 138)
+    assert completions.kwargs["stream_options"] == {"include_usage": True}
+
+
+async def test_provider_without_usage_leaves_it_unset():
+    async def chunks():
+        yield _chunk("好的")
+
+    llm = _llm(_FakeCompletions(stream=chunks()))
+
+    events = await _stream(llm.stream_turn([{"role": "user", "content": "hi"}], []))
+
+    assert events[-1].usage is None
 
 
 async def test_missing_api_key_is_reported_as_not_configured():

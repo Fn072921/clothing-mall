@@ -19,6 +19,7 @@ from app.conversations import (
     list_conversations,
     list_display_messages,
     load_context,
+    record_run_metric,
 )
 from app.events import sse_event
 from app.java_api import JavaUnauthorized
@@ -172,11 +173,26 @@ async def chat(
             status=status,
         )
 
+    async def persist_metrics(status: str) -> None:
+        try:
+            await record_run_metric(
+                db.session_factory,
+                conversation_id=conversation_id,
+                message_id=draft_id,
+                user_id=user.id,
+                status=status,
+                model=settings.llm_model,
+                metrics=runner.metrics(),
+            )
+        except Exception:
+            logger.exception("failed to persist run metric for draft %s", draft_id)
+
     async def safe_finalize(status: str) -> None:
         try:
             await finalize(runner.text, [], status)
         except Exception:
             logger.exception("failed to persist assistant draft %s", draft_id)
+        await persist_metrics(status)
 
     async def event_stream() -> AsyncIterator[str]:
         checkpointed = 0
@@ -211,6 +227,7 @@ async def chat(
 
             if runner.error is None:
                 await finalize(runner.text, runner.cards, "complete")
+                await persist_metrics("complete")
                 succeeded = True
                 if runner.cards:
                     yield sse_event("cards", {"cards": runner.cards})

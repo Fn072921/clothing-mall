@@ -1,7 +1,7 @@
 from copy import deepcopy
 
 from app.java_api import JavaUnauthorized
-from app.llm import LLMError, LLMTextDelta, LLMTurnEnd, ToolCall
+from app.llm import LLMError, LLMTextDelta, LLMTurnEnd, LLMUsage, ToolCall
 
 
 class FakeJava:
@@ -61,4 +61,8 @@ class FakeLLM:
         calls = turn.get("tool_calls", [])
         if callable(calls):
             calls = calls()
-        yield LLMTurnEnd(tool_calls=[ToolCall(**call) for call in calls])
+        usage = turn.get("usage")
+        yield LLMTurnEnd(
+            tool_calls=[ToolCall(**call) for call in calls],
+            usage=LLMUsage(**usage) if usage else None,
+        )
