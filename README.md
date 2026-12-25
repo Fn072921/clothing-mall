@@ -6,7 +6,7 @@
 
 - 后端：Java 21、Spring Boot 3.5.16、MyBatis-Plus 3.5.18.1、MySQL 8、JWT、BCrypt
 - 前端：Vue 3、Vite、Element Plus、Pinia、Vue Router、Axios、ECharts
-- Agent：Python、FastAPI、SQLAlchemy 2（异步）、httpx、OpenAI 兼容模型接口（tool calling）、SSE
+- Agent：Python、FastAPI、LangGraph、Chroma、本地 ONNX 嵌入、SQLAlchemy 2（异步）、httpx、OpenAI 兼容模型接口（tool calling）、SSE
 - 结构：`demo/` 后端，`frontend/` 前端，`agent/` 导购 Agent，三个目录平级；`demo/docs/` 课程文档
 
 ## 功能模块
@@ -42,7 +42,8 @@
 │   ├── src/
 │   └── public/images/seed/         # 演示商品 SVG
 ├── agent/                          # Python FastAPI 导购 Agent
-│   ├── app/                        # 模型/工具循环、SSE 接口、Java 客户端、会话存储
+│   ├── app/                        # LangGraph 工作流、指南检索、SSE 接口、Java 客户端、会话存储
+│   ├── knowledge/                  # 店铺规则与通用购物指南（Markdown）
 │   ├── tests/                      # pytest，使用假 Java 与脚本化模型
 │   ├── requirements.txt
 │   ├── .env.example                # 模型与数据库配置占位（真实 .env 不提交）
@@ -121,12 +122,14 @@ python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
 copy .env.example .env   # 填入 LLM_API_KEY，必要时改 LLM_BASE_URL / LLM_MODEL
+python -m app.rag.build   # 下载本地嵌入模型并构建指南索引
 python -m uvicorn app.main:app --port 8001
 ```
 
+- 指南索引只需在 `agent/knowledge/guides/` 改动后重建；服务不会在请求时下载模型。配置、建库和限制见 [agent/README.md](agent/README.md)。
 - 服务地址 `http://127.0.0.1:8001`，健康检查 `GET /health` 返回 `{"status":"ok"}`；前端 Vite 已将 `/agent-api` 代理到该端口。
 - 默认示例配置指向 DeepSeek（`deepseek-chat`）；更换供应商只需修改 `LLM_BASE_URL`、`LLM_MODEL` 和 `LLM_API_KEY`，模型需支持工具调用。
-- 首次启动会在同一个数据库自动创建 `agent_conversation`、`agent_message` 两张表，不修改业务表，不需要手工执行 SQL。
+- 首次启动会在同一个数据库自动创建 `agent_*` 表，不修改业务表，不需要手工执行 SQL。店铺规则随代码加载，指南走本地 Chroma 检索；商品和订单事实仍只来自 Java 实时接口。
 - 未启动 Agent 或未配置 key 不影响商城其余功能，只是助手返回不可用。
 - `agent/.env` 已被 Git 忽略，不要提交，也不要放进打包压缩包；仓库里只有 `.env.example` 占位。
 
@@ -155,7 +158,7 @@ python -m uvicorn app.main:app --port 8001
 - **订单状态机**：所有流转使用条件 UPDATE，防止重复支付/取消。
 - **JWT + 拦截器**：不引入完整 Spring Security，仅使用 BCrypt 加密模块。
 - **统计口径**：销售额只统计已支付、已发货、已完成订单。
-- **导购 Agent**：独立 FastAPI 进程，只读调用 Java 现有 GET 接口，不直接读写业务表；身份由 Java `/api/auth/me` 校验并透传用户 token，权限仍由 Java 判断；回答通过 SSE 流式返回，商品/订单卡片和链接由服务端根据真实查询结果生成。
+- **导购 Agent**：独立 FastAPI 进程，用 LangGraph 编排模型与只读工具，只调用 Java 现有 GET 接口，不直接读写业务表；身份由 Java `/api/auth/me` 校验并透传用户 token，权限仍由 Java 判断；回答通过 SSE 流式返回，商品/订单卡片和链接由服务端根据真实查询结果生成；选码、洗护、搭配等指南由本地向量索引按需检索，并在回答后列出本轮实际提供的片段，不把指南当店铺规则或商品事实。
 - **Agent 边界**：仅商城买家使用，需要登录；只查商品和当前用户自己的订单，不提供加购、下单、支付、取消等写操作；单进程运行，并发锁和限流保存在进程内。
 
 ## 构建与测试
