@@ -35,6 +35,19 @@ class FakeJava:
         return data
 
 
+class FakeGuides:
+    def __init__(self, sources=None, error=None):
+        self.sources = list(sources or [])
+        self.error = error
+        self.queries = []
+
+    async def search(self, query, limit=None):
+        self.queries.append((query, limit))
+        if self.error is not None:
+            raise self.error
+        return self.sources[: limit or len(self.sources)]
+
+
 class FakeLLM:
     """Scripted model. Each turn yields text deltas, optional error, then tool calls."""
 

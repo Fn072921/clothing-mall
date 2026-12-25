@@ -20,11 +20,21 @@ class ConversationOut(BaseModel):
     updated_at: datetime
 
 
+class SourceOut(BaseModel):
+    id: str
+    document_id: str
+    title: str
+    section: str
+    version: str
+    excerpt: str
+
+
 class MessageOut(BaseModel):
     id: int
     role: str
     content: str
     cards: list[dict[str, Any]] = Field(default_factory=list)
+    sources: list[SourceOut] = Field(default_factory=list)
     status: str
     created_at: datetime
 

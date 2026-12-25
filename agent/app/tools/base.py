@@ -5,6 +5,7 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from app.java_api import JavaAPI
+from app.rag.models import GuideSearch, KnowledgeSource
 
 
 class ToolError(Exception):
@@ -19,12 +20,14 @@ class ToolArgs(BaseModel):
 class ToolContext:
     token: str = field(repr=False)
     java: JavaAPI = field(repr=False)
+    guides: GuideSearch | None = field(default=None, repr=False)
 
 
 @dataclass
 class ToolOutcome:
     data: Any
     cards: list[dict[str, Any]] = field(default_factory=list)
+    sources: list[KnowledgeSource] = field(default_factory=list)
 
 
 ToolHandler = Callable[[ToolArgs, ToolContext], Awaitable[ToolOutcome]]

@@ -18,14 +18,21 @@ def users():
 
 
 @asynccontextmanager
-async def make_client(tmp_path, *, java=None, llm, **setting_overrides):
+async def make_client(
+    tmp_path, *, java=None, llm, guide_retriever=None, **setting_overrides
+):
     tmp_path.mkdir(parents=True, exist_ok=True)
     settings = Settings(
         agent_database_url=f"sqlite+aiosqlite:///{tmp_path / 'agent.db'}",
         llm_api_key="test-key",
         **setting_overrides,
     )
-    app = create_app(settings, java_api=java or FakeJava(), llm=llm)
+    app = create_app(
+        settings,
+        java_api=java or FakeJava(),
+        llm=llm,
+        guide_retriever=guide_retriever,
+    )
     async with app.router.lifespan_context(app):
         transport = ASGITransport(app=app)
         async with AsyncClient(transport=transport, base_url="http://test") as client:

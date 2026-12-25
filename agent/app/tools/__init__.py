@@ -1,3 +1,4 @@
+from app.rag.models import GuideSearch
 from app.tools.base import Tool, ToolContext, ToolError, ToolOutcome, ToolRegistry
 from app.tools.catalog import (
     GetProductDetailArgs,
@@ -7,6 +8,7 @@ from app.tools.catalog import (
     list_categories,
     search_products,
 )
+from app.tools.knowledge import SearchGuidesArgs, search_guides
 from app.tools.orders import (
     GetMyOrderArgs,
     ListMyOrdersArgs,
@@ -15,7 +17,7 @@ from app.tools.orders import (
 )
 
 
-def build_registry() -> ToolRegistry:
+def build_registry(guides: GuideSearch | None = None) -> ToolRegistry:
     registry = ToolRegistry()
     registry.add(
         Tool(
@@ -73,6 +75,19 @@ def build_registry() -> ToolRegistry:
             handler=get_my_order,
         )
     )
+    if guides is not None:
+        registry.add(
+            Tool(
+                name="search_guides",
+                description=(
+                    "检索店铺的购物指南，只用于选码方法、面料常识、洗护、"
+                    "场合搭配和送礼等通用建议。不用于价格、库存、订单或店铺规则；"
+                    "指南不能替代商品详情工具。"
+                ),
+                args_model=SearchGuidesArgs,
+                handler=search_guides,
+            )
+        )
     return registry
 
 

@@ -3,7 +3,7 @@ from typing import Any
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.db import Conversation, Message, RunMetric, utcnow
+from app.db import Conversation, Message, MessageSource, RunMetric, utcnow
 
 _TITLE_LIMIT = 30
 
@@ -131,6 +131,22 @@ async def list_display_messages(
     ]
 
 
+async def list_sources_by_message(
+    session: AsyncSession, message_ids: list[int]
+) -> dict[int, list[MessageSource]]:
+    if not message_ids:
+        return {}
+    rows = await session.scalars(
+        select(MessageSource)
+        .where(MessageSource.message_id.in_(message_ids))
+        .order_by(MessageSource.message_id, MessageSource.position)
+    )
+    grouped: dict[int, list[MessageSource]] = {}
+    for source in rows:
+        grouped.setdefault(source.message_id, []).append(source)
+    return grouped
+
+
 def display_status(message: Message) -> str:
     return "interrupted" if message.status == "streaming" else message.status
 
@@ -156,16 +172,17 @@ async def finalize_draft(
     content: str,
     cards: list[dict[str, Any]],
     tool_calls: list[dict[str, Any]],
+    sources: list[dict[str, str]],
     status: str,
-) -> None:
+) -> bool:
     async with session_factory() as session:
         message = await session.get(Message, message_id)
         if message is None or message.status != "streaming":
-            return
+            return False
         if not content.strip() and not cards:
             await session.delete(message)
             await session.commit()
-            return
+            return False
         message.content = content
         message.cards = cards or None
         message.tool_calls = tool_calls or None
@@ -173,7 +190,24 @@ async def finalize_draft(
         conversation = await session.get(Conversation, message.conversation_id)
         if conversation is not None:
             conversation.updated_at = utcnow()
+        await session.execute(
+            delete(MessageSource).where(MessageSource.message_id == message_id)
+        )
+        for position, source in enumerate(sources):
+            session.add(
+                MessageSource(
+                    message_id=message_id,
+                    position=position,
+                    chunk_id=source["id"],
+                    document_id=source["document_id"],
+                    title=source["title"],
+                    section=source["section"],
+                    version=source["version"],
+                    excerpt=source["excerpt"],
+                )
+            )
         await session.commit()
+        return True
 
 
 async def record_run_metric(
@@ -201,6 +235,10 @@ async def record_run_metric(
 
 
 async def delete_conversation(session: AsyncSession, conversation_id: int) -> None:
+    message_ids = select(Message.id).where(Message.conversation_id == conversation_id)
+    await session.execute(
+        delete(MessageSource).where(MessageSource.message_id.in_(message_ids))
+    )
     await session.execute(
         delete(Message).where(Message.conversation_id == conversation_id)
     )

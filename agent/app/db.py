@@ -1,7 +1,17 @@
 from collections.abc import AsyncIterator
 from datetime import datetime, timezone
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, Integer, JSON, String, Text
+from sqlalchemy import (
+    BigInteger,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    JSON,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.dialects.mysql import MEDIUMTEXT
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
@@ -56,6 +66,28 @@ class Message(Base):
     conversation: Mapped[Conversation] = relationship(back_populates="messages")
 
     __table_args__ = (Index("idx_agent_message_conversation", "conversation_id", "id"),)
+
+
+class MessageSource(Base):
+    """Exact guide excerpts supplied to the model for one finished answer."""
+
+    __tablename__ = "agent_message_source"
+
+    id: Mapped[int] = mapped_column(IdType, primary_key=True, autoincrement=True)
+    message_id: Mapped[int] = mapped_column(
+        IdType, ForeignKey("agent_message.id", ondelete="CASCADE"), nullable=False
+    )
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    chunk_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    document_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    section: Mapped[str] = mapped_column(String(200), nullable=False)
+    version: Mapped[str] = mapped_column(String(32), nullable=False)
+    excerpt: Mapped[str] = mapped_column(LongText, nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("message_id", "position", name="uq_agent_message_source_pos"),
+    )
 
 
 class RunMetric(Base):

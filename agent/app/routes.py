@@ -18,6 +18,7 @@ from app.conversations import (
     get_owned_conversation,
     list_conversations,
     list_display_messages,
+    list_sources_by_message,
     load_context,
     record_run_metric,
 )
@@ -28,6 +29,7 @@ from app.schemas import (
     ConversationMessagesOut,
     ConversationOut,
     MessageOut,
+    SourceOut,
 )
 from app.security import CurrentUser, get_current_user
 from app.tools import ToolContext
@@ -67,6 +69,9 @@ async def get_conversation_messages(
         if conversation is None:
             raise HTTPException(status_code=404, detail="会话不存在")
         messages = await list_display_messages(session, conversation_id)
+        sources = await list_sources_by_message(
+            session, [message.id for message in messages]
+        )
         return ConversationMessagesOut(
             conversation=ConversationOut.model_validate(conversation),
             messages=[
@@ -75,6 +80,17 @@ async def get_conversation_messages(
                     role=message.role,
                     content=message.content,
                     cards=message.cards or [],
+                    sources=[
+                        SourceOut(
+                            id=source.chunk_id,
+                            document_id=source.document_id,
+                            title=source.title,
+                            section=source.section,
+                            version=source.version,
+                            excerpt=source.excerpt,
+                        )
+                        for source in sources.get(message.id, [])
+                    ],
                     status=display_status(message),
                     created_at=message.created_at,
                 )
@@ -158,18 +174,29 @@ async def chat(
     runner = AgentRunner(
         llm=state.llm,
         registry=state.registry,
-        ctx=ToolContext(token=user.token, java=state.java),
+        ctx=ToolContext(
+            token=user.token,
+            java=state.java,
+            guides=state.guide_retriever,
+        ),
         max_tool_rounds=settings.max_tool_rounds,
         tool_timeout_seconds=settings.tool_timeout_seconds,
+        system_prompt=state.system_prompt,
     )
 
-    async def finalize(content: str, cards: list[dict[str, Any]], status: str) -> None:
-        await finalize_draft(
+    async def finalize(
+        content: str,
+        cards: list[dict[str, Any]],
+        sources: list[dict[str, str]],
+        status: str,
+    ) -> bool:
+        return await finalize_draft(
             db.session_factory,
             draft_id,
             content=content,
             cards=cards,
             tool_calls=runner.tool_calls,
+            sources=sources,
             status=status,
         )
 
@@ -189,7 +216,7 @@ async def chat(
 
     async def safe_finalize(status: str) -> None:
         try:
-            await finalize(runner.text, [], status)
+            await finalize(runner.text, [], [], status)
         except Exception:
             logger.exception("failed to persist assistant draft %s", draft_id)
         await persist_metrics(status)
@@ -226,11 +253,15 @@ async def chat(
                     )
 
             if runner.error is None:
-                await finalize(runner.text, runner.cards, "complete")
+                saved = await finalize(
+                    runner.text, runner.cards, runner.sources, "complete"
+                )
                 await persist_metrics("complete")
                 succeeded = True
                 if runner.cards:
                     yield sse_event("cards", {"cards": runner.cards})
+                if saved and runner.sources:
+                    yield sse_event("sources", {"sources": runner.sources})
                 yield sse_event(
                     "done",
                     {

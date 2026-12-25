@@ -2,11 +2,12 @@ import json
 
 from sqlalchemy import select
 
-from app.db import Message
+from app.db import Message, MessageSource
 from app.java_api import JavaAPIError, JavaUnauthorized, JavaUser
 from app.llm import LLMError
+from app.rag.models import KnowledgeSource
 from tests.conftest import auth, make_client
-from tests.fakes import FakeJava, FakeLLM
+from tests.fakes import FakeGuides, FakeJava, FakeLLM
 from tests.sse_utils import parse_sse
 
 PRODUCT_LIST = {
@@ -471,3 +472,119 @@ async def test_abandoned_streaming_draft_is_shown_as_interrupted(users, tmp_path
         last = history.json()["messages"][-1]
         assert last["content"] == "只写了一半"
         assert last["status"] == "interrupted"
+
+
+GUIDE_SOURCE = KnowledgeSource(
+    id="chunk-care-1",
+    document_id="care",
+    title="新衣服怎么洗和保养",
+    section="洗标优先于任何护理经验",
+    version="1",
+    excerpt="先看衣服内侧的洗标，再按标注处理。",
+)
+
+
+def guide_call(call_id="g1"):
+    return {
+        "id": call_id,
+        "name": "search_guides",
+        "arguments": '{"query":"新衣服怎么洗"}',
+    }
+
+
+async def test_guide_sources_are_saved_with_message_and_removed_on_delete(
+    users, tmp_path
+):
+    guides = FakeGuides([GUIDE_SOURCE])
+    llm = FakeLLM(
+        [
+            {"tool_calls": [guide_call()]},
+            {"text": ["先看衣服内侧的洗标。"]},
+        ]
+    )
+
+    async with make_client(
+        tmp_path,
+        java=FakeJava(users=users),
+        llm=llm,
+        guide_retriever=guides,
+    ) as (client, app):
+        response = await client.post(
+            "/v1/chat", headers=auth(), json={"message": "新衣服怎么洗"}
+        )
+        events = parse_sse(response.text)
+
+        assert event_names(events) == [
+            "meta",
+            "status",
+            "status",
+            "delta",
+            "sources",
+            "done",
+        ]
+        assert events[2][1] == {"text": "正在查阅购物指南"}
+        assert events[4][1] == {"sources": [GUIDE_SOURCE.as_dict()]}
+        conversation_id = events[0][1]["conversation_id"]
+
+        history = await client.get(
+            f"/v1/conversations/{conversation_id}/messages", headers=auth()
+        )
+        assistant = history.json()["messages"][1]
+        assert assistant["sources"] == [GUIDE_SOURCE.as_dict()]
+
+        async with app.state.db.session_factory() as session:
+            rows = (
+                await session.scalars(select(MessageSource).order_by(MessageSource.id))
+            ).all()
+        assert len(rows) == 1
+        assert rows[0].chunk_id == GUIDE_SOURCE.id
+        assert rows[0].excerpt == GUIDE_SOURCE.excerpt
+
+        deleted = await client.delete(
+            f"/v1/conversations/{conversation_id}", headers=auth()
+        )
+        assert deleted.status_code == 204
+        async with app.state.db.session_factory() as session:
+            assert (await session.scalars(select(MessageSource))).all() == []
+
+
+async def test_interrupted_answer_does_not_persist_supplied_sources(users, tmp_path):
+    guides = FakeGuides([GUIDE_SOURCE])
+    llm = FakeLLM(
+        [
+            {"tool_calls": [guide_call()]},
+            {
+                "text": ["先看洗标，"],
+                "error": LLMError("模型服务暂时不可用，请稍后再试"),
+            },
+        ]
+    )
+
+    async with make_client(
+        tmp_path,
+        java=FakeJava(users=users),
+        llm=llm,
+        guide_retriever=guides,
+    ) as (client, app):
+        response = await client.post(
+            "/v1/chat", headers=auth(), json={"message": "新衣服怎么洗"}
+        )
+        events = parse_sse(response.text)
+        assert event_names(events) == [
+            "meta",
+            "status",
+            "status",
+            "delta",
+            "error",
+        ]
+        conversation_id = events[0][1]["conversation_id"]
+
+        history = await client.get(
+            f"/v1/conversations/{conversation_id}/messages", headers=auth()
+        )
+        assistant = history.json()["messages"][1]
+        assert assistant["status"] == "interrupted"
+        assert assistant["content"] == "先看洗标，"
+        assert assistant["sources"] == []
+        async with app.state.db.session_factory() as session:
+            assert (await session.scalars(select(MessageSource))).all() == []
