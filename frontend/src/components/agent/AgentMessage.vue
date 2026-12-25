@@ -101,6 +101,26 @@ function cardKey(card) {
         </template>
       </div>
 
+      <details
+        v-if="message.sources && message.sources.length"
+        class="sources"
+      >
+        <summary>本轮参考资料 · {{ message.sources.length }} 条</summary>
+        <p class="sources-note">
+          检索时提供给助手的通用指南，不表示回答逐条引用了其中的内容。
+        </p>
+        <ol class="source-list">
+          <li
+            v-for="source in message.sources"
+            :key="`${source.document_id}-${source.id}`"
+            class="source-item"
+          >
+            <p class="source-title">{{ source.title }} · {{ source.section }}</p>
+            <p class="source-excerpt">{{ source.excerpt }}</p>
+          </li>
+        </ol>
+      </details>
+
       <p v-if="isInterrupted && message.content" class="interrupted-note">回答未完成</p>
     </div>
   </article>
@@ -387,6 +407,54 @@ function cardKey(card) {
 
 .order-link .el-icon {
   font-size: 11px;
+}
+
+.sources {
+  width: 100%;
+  border-top: 1px dashed var(--line);
+  padding-top: 7px;
+  color: var(--ink-soft);
+  font-size: 11.5px;
+  line-height: 1.65;
+}
+
+.sources summary {
+  width: fit-content;
+  cursor: pointer;
+  color: var(--forest-deep);
+  font-size: 11px;
+  letter-spacing: 0.03em;
+  user-select: none;
+}
+
+.sources-note {
+  margin: 6px 0 8px;
+  color: var(--ink-soft);
+  font-size: 10.5px;
+}
+
+.source-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding-left: 18px;
+}
+
+.source-item {
+  padding-left: 2px;
+}
+
+.source-title {
+  margin: 0 0 2px;
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.source-excerpt {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .interrupted-note {

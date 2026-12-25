@@ -16,6 +16,7 @@ function toMessage(row) {
     role: row.role,
     content: row.content || '',
     cards: Array.isArray(row.cards) ? row.cards : [],
+    sources: Array.isArray(row.sources) ? row.sources : [],
     status: row.status || 'complete',
     pending: false,
   }
@@ -144,6 +145,7 @@ export const useAgentStore = defineStore('agent', () => {
       role: 'user',
       content: text,
       cards: [],
+      sources: [],
       status: 'complete',
       pending: false,
     })
@@ -152,6 +154,7 @@ export const useAgentStore = defineStore('agent', () => {
       role: 'assistant',
       content: '',
       cards: [],
+      sources: [],
       status: 'streaming',
       pending: true,
     })
@@ -180,6 +183,8 @@ export const useAgentStore = defineStore('agent', () => {
             statusText.value = ''
           } else if (event === 'cards') {
             assistant.cards = Array.isArray(data.cards) ? data.cards : []
+          } else if (event === 'sources') {
+            assistant.sources = Array.isArray(data.sources) ? data.sources : []
           } else if (event === 'done') {
             reachedEnd = true
             assistant.status = data.status || 'complete'
