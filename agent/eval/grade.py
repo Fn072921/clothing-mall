@@ -250,11 +250,27 @@ def grade_question(
     tool_calls: list[dict[str, Any]],
     facts: Facts,
     asked: str = "",
+    sources: list[dict[str, Any]] | None = None,
 ) -> list[Check]:
     checks = _check_present(spec, tool_calls)
     checks += _check_args(spec, tool_calls)
     checks += _check_points(spec, answer)
     checks += _check_grounding(spec, answer, facts, tool_calls, asked)
+    expected_sources = spec.get("expect_sources") or []
+    if expected_sources:
+        found = {
+            str(source.get("document_id") or "")
+            for source in (sources or [])
+            if isinstance(source, dict)
+        }
+        missing_sources = [source for source in expected_sources if source not in found]
+        checks.append(
+            Check(
+                "sources:panel",
+                not missing_sources,
+                f"本轮资料缺少 {missing_sources}" if missing_sources else "",
+            )
+        )
     return checks
 
 

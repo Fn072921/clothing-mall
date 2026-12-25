@@ -158,3 +158,21 @@ def test_multi_turn_only_grades_the_answer_it_was_given():
     spec = {"id": "E3", "expect_any_tools": ["search_products"], "must_include": ["外套"]}
 
     assert is_pass(_grade(spec, "更便宜的外套没有了。"))
+
+
+def test_guide_eval_requires_source_panel():
+    spec = {"id": "H1", "expect_sources": ["care"]}
+
+    missing = grade_question(
+        spec, answer="看洗标。", tool_calls=[], facts=FACTS, sources=[]
+    )
+    present = grade_question(
+        spec,
+        answer="看洗标。",
+        tool_calls=[],
+        facts=FACTS,
+        sources=[{"document_id": "care"}],
+    )
+
+    assert "sources:panel" in _names(missing)
+    assert not [check for check in present if not check.passed]

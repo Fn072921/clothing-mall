@@ -86,11 +86,12 @@ class StubLLM:
         yield LLMTurnEnd(tool_calls=[], usage=None)
 
 
-async def read_stream(response) -> tuple[str, int | None, int | None, str | None]:
+async def read_stream(response) -> tuple[str, int | None, int | None, str | None, list]:
     answer = ""
     conversation_id = None
     message_id = None
     error = None
+    sources = []
     event = None
     async for line in response.aiter_lines():
         if line.startswith("event:"):
@@ -102,16 +103,18 @@ async def read_stream(response) -> tuple[str, int | None, int | None, str | None
                 message_id = payload["message_id"]
             elif event == "delta":
                 answer += payload["text"]
+            elif event == "sources":
+                sources = payload.get("sources") or []
             elif event == "done":
                 message_id = payload["message_id"]
             elif event == "error":
                 error = payload.get("message") or payload.get("code")
-    return answer, conversation_id, message_id, error
+    return answer, conversation_id, message_id, error, sources
 
 
 async def ask(client: AsyncClient, headers: dict, messages: list[str]) -> dict:
     conversation_id = None
-    result = {"answer": "", "message_id": None, "error": None}
+    result = {"answer": "", "message_id": None, "error": None, "sources": []}
     for content in messages:
         async with client.stream(
             "POST",
@@ -122,8 +125,15 @@ async def ask(client: AsyncClient, headers: dict, messages: list[str]) -> dict:
             if response.status_code != 200:
                 body = await response.aread()
                 raise RuntimeError(f"HTTP {response.status_code}: {body[:160]!r}")
-            answer, conversation_id, message_id, error = await read_stream(response)
-        result.update(answer=answer, message_id=message_id, error=error)
+            answer, conversation_id, message_id, error, sources = await read_stream(
+                response
+            )
+        result.update(
+            answer=answer,
+            message_id=message_id,
+            error=error,
+            sources=sources,
+        )
     return result
 
 
@@ -286,6 +296,7 @@ async def run(args) -> dict:
                         tool_calls=tool_calls,
                         facts=facts,
                         asked=" ".join(spec["messages"]),
+                        sources=turn.get("sources"),
                     )
                 ]
                 metrics = (
