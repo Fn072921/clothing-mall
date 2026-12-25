@@ -1,0 +1,15 @@
+{"id":"R01","query":"第一次洗新衣服要注意什么","expected_sections":["洗标优先于任何护理经验","初次洗涤先分开"]}
+{"id":"R02","query":"纯棉衣服容易皱吗","expected_sections":["棉和棉混纺"]}
+{"id":"R03","query":"面试穿什么颜色比较稳妥","expected_sections":["通勤和面试"]}
+{"id":"R04","query":"两个尺码之间怎么选","expected_sections":["卡在两个尺码之间怎么选"]}
+{"id":"R05","query":"送礼不知道对方尺码怎么办","expected_sections":["不确定尺码时的选择"]}
+{"id":"R06","query":"怎么用现有的衣服搭一套造型","expected_sections":["先选一件主角"]}
+{"id":"R07","query":"羊毛衣服可以机洗吗","expected_sections":["羊毛和羊绒"]}
+{"id":"R08","query":"亚麻面料容易起皱吗","expected_sections":["亚麻和麻混纺"]}
+{"id":"R09","query":"深色新衣服第一次怎么洗","expected_sections":["初次洗涤先分开"]}
+{"id":"R10","query":"早晚凉中午热怎么穿衣服","expected_sections":["用层次解决温差"]}
+{"id":"R11","query":"衣服洗后缩水了怎么判断","expected_sections":["起球、缩水和褪色怎么判断"]}
+{"id":"R12","query":"通勤上班怎么穿得得体","expected_sections":["通勤和面试"]}
+{"id":"R13","query":"真丝和仿真丝有什么区别","expected_sections":["真丝和仿真丝"]}
+{"id":"R14","query":"聚酯纤维透气吗","expected_sections":["聚酯纤维和弹性混纺"]}
+{"id":"R15","query":"上衣尺码看肩宽还是胸围","expected_sections":["先量身体，再对照成衣尺寸","成衣尺寸和身体尺寸不是一回事"]}

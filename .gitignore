@@ -22,6 +22,7 @@ demo/uploads/
 agent/.venv/
 agent/.env
 agent/eval/results/
+agent/data/
 __pycache__/
 *.pyc
 .pytest_cache/
