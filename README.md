@@ -165,7 +165,7 @@ python -m uvicorn app.main:app --port 8001
 
 ```bash
 cd demo
-mvnw.cmd clean package -DskipTests
+mvnw.cmd clean package
 
 cd ../frontend
 npm run build
@@ -174,6 +174,25 @@ cd ../agent
 pip install -r requirements-dev.txt
 pytest
 ```
+
+Java 侧测试分两层，默认 `mvn test`（或 `mvnw.cmd test`）只跑不需要数据库的那一层，clone 后即可通过：
+
+| 层 | 命令 | 依赖 | 用例 |
+|---|---|---|---|
+| 错误契约：`MockMvcBuilders.standaloneSetup` + Mockito，绕开拦截器与 MyBatis | `mvnw.cmd test` | 无 | 13 个，覆盖 `GlobalExceptionHandler` 全部分支与 Bean Validation 文案 |
+| 真库：下单/支付/取消的状态条件、订单快照、库存防超卖并发 | `mvnw.cmd test -Dtest='OrderFlowIntegrationTest,StockOvertestConcurrencyIT' -Dsurefire.excludedGroups=` | 本机 MySQL `clothing_mall` | 6 个，标了 `@Tag("integration")`，由 `pom.xml` 的 surefire `excludedGroups` 从默认构建里排除 |
+
+真库用例只操作 `conc` / `l2` 前缀自建的分类、商品、SKU、账号与订单，`MallFixture.purge` 在用例前后各清一次，跑完 10 张表行数回到执行前。
+
+覆盖率已接 JaCoCo（`pom.xml` 里 prepare-agent + test 阶段出报表，报告在 `demo/target/site/jacoco/`）。本机工程目录含中文时默认 `target/jacoco.exec` 不落盘，需要显式指到 ASCII 路径：
+
+```bash
+mvn test -Djacoco.destFile=C:\tmp\jacoco.exec -Djacoco.dataFile=C:\tmp\jacoco.exec
+```
+
+只跑默认那层是 2.9% 指令覆盖（13 条契约用例只穿过异常 advice 与校验），连真库层一起跑是 18.0%（1444/8032 指令），其中 `OrderServiceImpl` 48.3%、`common.exception` 79.9%，controller 与 interceptor 仍接近 0。这些数字说明的是测试面有多大，不代表质量高低。
+
+Agent 侧覆盖率接的是 pytest-cov：`pytest -q -m "not integration" --cov=app` 得 83%，口径见 [agent/README.md](agent/README.md)。
 
 Agent 测试使用 SQLite、假 Java 客户端和脚本化模型，不依赖真实模型 key 或已启动的 Java 服务，覆盖工具筛选与脱敏、工具循环与轮数上限、SSE 事件、会话隔离、并发锁、限流和错误降级。
 

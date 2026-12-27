@@ -66,9 +66,9 @@
 4. 使用两个线程同时提交订单。
 5. 查询 SKU 库存与订单结果。
 
-### 手工验证记录（一次性，未自动化）
+### 手工验证记录（开发期一次性）
 
-> 仓库内没有可复跑的并发测试代码——`src/test/java/com/example/clothing/ClothingMallApplicationTests.java` 只有一个空的 `contextLoads()`。以下是开发期手工操作的记录，他人无法据此复现，故不作为「已验证」结论。
+> 这一节只保留开发期的一次手工操作。仓库内现在**有**可复跑的并发用例：`src/test/java/com/example/clothing/StockOvertestConcurrencyIT.java`（8 个用户 × 1 件抢 `stock=5` 的专用 SKU，断言 5 成功 / 3 例 4001 / 末态库存 0）和 `service/OrderFlowIntegrationTest.java`（5 条真库事务用例），都需要本机 MySQL，命令见[根 README](../../README.md) 的「构建与测试」；另有 13 条不需要数据库的错误契约用例在 `web/GlobalExceptionHandlerContractTest.java`。
 
 - 用户 A：HTTP 200，下单成功。
 - 用户 B：HTTP 400，业务码 `4001 库存不足`。
@@ -81,7 +81,7 @@
 
 ```bash
 cd demo
-mvnw.cmd clean package -DskipTests
+mvnw.cmd clean package
 
 cd ../frontend
 npm run build
@@ -89,7 +89,7 @@ npm run build
 
 结果：
 
-- 后端 `clothing-mall-0.0.1-SNAPSHOT.jar` 构建成功。
+- 后端 `clothing-mall-0.0.1-SNAPSHOT.jar` 构建成功，构建内含 13 条契约用例全绿（真库用例按 `@Tag("integration")` 排除）。
 - 前端 `frontend/dist/` 构建成功。
 - Vite 提示主 chunk 较大（Element Plus + ECharts 全量引入），不影响课程设计运行。
 
