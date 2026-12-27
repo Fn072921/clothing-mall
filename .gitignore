@@ -26,6 +26,8 @@ agent/data/
 __pycache__/
 *.pyc
 .pytest_cache/
+.coverage
+htmlcov/
 
 # OS / Office
 .DS_Store
