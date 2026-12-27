@@ -30,6 +30,17 @@ _NAME_KEYS = {"name", "productName"}
 _ORDER_KEYS = {"orderNo"}
 _TRACKING_KEYS = {"logisticsNo"}
 
+# Models routinely typeset "T 恤" or "129 元" with a gap between CJK and Latin.
+# Removing only those gaps keeps the wording intact while making a written-out
+# product name detectable again, so grounding gets stricter rather than looser.
+_LATIN_CJK_GAP_RE = re.compile(
+    r"(?<=[\u4e00-\u9fff])[ \t]+(?=[A-Za-z0-9])|(?<=[A-Za-z0-9])[ \t]+(?=[\u4e00-\u9fff])"
+)
+
+
+def normalize_answer(text: str) -> str:
+    return _LATIN_CJK_GAP_RE.sub("", text)
+
 
 @dataclass(frozen=True)
 class Check:
@@ -166,8 +177,9 @@ def _check_args(spec: dict, tool_calls: list[dict[str, Any]]) -> list[Check]:
 def _check_points(spec: dict, answer: str) -> list[Check]:
     checks: list[Check] = []
     missing = []
+    text = normalize_answer(answer)
     for pattern in spec.get("must_include", []):
-        if not re.search(pattern, answer, re.I):
+        if not re.search(pattern, text, re.I):
             missing.append(pattern)
     checks.append(
         Check(
@@ -179,7 +191,7 @@ def _check_points(spec: dict, answer: str) -> list[Check]:
     leaked = [
         pattern
         for pattern in spec.get("must_absent", [])
-        if re.search(pattern, answer, re.I)
+        if re.search(pattern, text, re.I)
     ]
     if spec.get("must_absent"):
         checks.append(Check("absent", not leaked, f"出现禁止内容 {leaked}" if leaked else ""))
@@ -193,15 +205,17 @@ def _check_grounding(
     tool_calls: list[dict[str, Any]],
     asked: str = "",
 ) -> list[Check]:
-    """`asked` is the user's own message: numbers the user typed are not inventions."""
+    """`asked` is the user's own message: what the user typed is not an invention."""
     checks: list[Check] = []
+    text = normalize_answer(answer)
+    told = normalize_answer(asked)
     echoed = set(ORDER_NO_RE.findall(asked)) | set(_TRACKING_RE.findall(asked))
 
     if spec.get("ground_products"):
         invented = [
             name
             for name in SEED_PRODUCT_NAMES
-            if name in answer and name not in facts.names
+            if name in text and name not in facts.names and name not in told
         ]
         checks.append(
             Check(

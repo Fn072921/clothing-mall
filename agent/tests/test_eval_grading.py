@@ -176,3 +176,38 @@ def test_guide_eval_requires_source_panel():
 
     assert "sources:panel" in _names(missing)
     assert not [check for check in present if not check.passed]
+
+
+def test_product_name_the_user_asked_about_is_not_an_invention():
+    spec = {"id": "D3", "expect_any_tools": ["get_product_detail"], "ground_products": True}
+    calls = [{"name": "search_guides", "arguments": "{}", "status": "ok"}]
+
+    echoed = grade_question(
+        spec,
+        answer="法式碎花连衣裙更适合度假和下午茶。",
+        tool_calls=calls,
+        facts=FACTS,
+        asked="法式碎花连衣裙适合什么场合？",
+    )
+    invented = grade_question(
+        spec,
+        answer="法式碎花连衣裙和儿童卡通运动套装都合适。",
+        tool_calls=calls,
+        facts=FACTS,
+        asked="法式碎花连衣裙适合什么场合？",
+    )
+
+    assert "ground:products" not in _names(echoed)
+    assert "ground:products" in _names(invented)
+
+
+def test_latin_cjk_spacing_does_not_hide_a_point_or_a_name():
+    spec = {
+        "id": "A2",
+        "expect_any_tools": ["search_products"],
+        "must_include": ["T恤"],
+        "ground_products": True,
+    }
+
+    assert is_pass(_grade(spec, "在售的 T 恤只有 1 款：纯棉圆领 T 恤，59 元起。"))
+    assert "ground:products" in _names(_grade(spec, "可以看看高腰A 字半身裙。"))
