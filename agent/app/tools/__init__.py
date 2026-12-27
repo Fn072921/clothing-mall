@@ -80,9 +80,10 @@ def build_registry(guides: GuideSearch | None = None) -> ToolRegistry:
             Tool(
                 name="search_guides",
                 description=(
-                    "检索店铺的购物指南，只用于选码方法、面料常识、洗护、"
-                    "场合搭配和送礼等通用建议。不用于价格、库存、订单或店铺规则；"
-                    "指南不能替代商品详情工具。"
+                    "检索店铺的购物指南，只用于与具体商品无关的选码方法、洗护常识、"
+                    "送礼建议。问题里出现具体商品或款式时不要调用——面料成分、版型、"
+                    "适合场合、是否免烫都要走商品搜索和商品详情工具。"
+                    "也不用于价格、库存、订单或店铺规则。"
                 ),
                 args_model=SearchGuidesArgs,
                 handler=search_guides,
