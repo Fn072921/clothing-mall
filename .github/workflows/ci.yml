@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  agent:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: agent
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: agent/requirements*.txt
+      - name: Install deps
+        run: pip install -r requirements-dev.txt
+      # integration 组要读 data/ 下的 Chroma 索引，该目录不入库
+      - name: Pytest
+        run: pytest -q -m "not integration"
+
+  java:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: demo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      # pom 里 surefire 默认排除 @Tag("integration")，真库用例需要本机 MySQL，不进 CI
+      - name: Maven test
+        run: mvn -B test
